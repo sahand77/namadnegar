@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T07:31:33Z",
+  "title": "طراحی نمادنگار",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "آبی کنش",
+        "canonical": "#0858c7",
+        "tonalRamp": [
+          "oklch(15% 0.095 259.4)",
+          "oklch(25% 0.139 259.4)",
+          "oklch(36% 0.171 259.4)",
+          "oklch(48% 0.186 259.4)",
+          "oklch(61% 0.177 259.4)",
+          "oklch(73% 0.146 259.4)",
+          "oklch(84% 0.100 259.4)",
+          "oklch(95% 0.039 259.4)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "آبی تیرهٔ کنش",
+        "canonical": "#0649a6",
+        "tonalRamp": [
+          "oklch(15% 0.083 259.2)",
+          "oklch(25% 0.121 259.2)",
+          "oklch(36% 0.149 259.2)",
+          "oklch(48% 0.162 259.2)",
+          "oklch(61% 0.154 259.2)",
+          "oklch(73% 0.127 259.2)",
+          "oklch(84% 0.087 259.2)",
+          "oklch(95% 0.033 259.2)"
+        ]
+      },
+      "selection": {
+        "role": "primary",
+        "displayName": "آبی روشن انتخاب",
+        "canonical": "#dceaff",
+        "tonalRamp": [
+          "oklch(15% 0.016 258.4)",
+          "oklch(25% 0.024 258.4)",
+          "oklch(36% 0.030 258.4)",
+          "oklch(48% 0.032 258.4)",
+          "oklch(61% 0.031 258.4)",
+          "oklch(73% 0.025 258.4)",
+          "oklch(84% 0.017 258.4)",
+          "oklch(95% 0.007 258.4)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "زمینهٔ سرد",
+        "canonical": "#f3f6fa",
+        "tonalRamp": [
+          "oklch(15% 0.003 255.5)",
+          "oklch(25% 0.005 255.5)",
+          "oklch(36% 0.006 255.5)",
+          "oklch(48% 0.006 255.5)",
+          "oklch(61% 0.006 255.5)",
+          "oklch(73% 0.005 255.5)",
+          "oklch(84% 0.003 255.5)",
+          "oklch(95% 0.001 255.5)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "سفید پنل",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(25% 0.000 0.0)",
+          "oklch(36% 0.000 0.0)",
+          "oklch(48% 0.000 0.0)",
+          "oklch(61% 0.000 0.0)",
+          "oklch(73% 0.000 0.0)",
+          "oklch(84% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "سرمه‌ای متن",
+        "canonical": "#101b32",
+        "tonalRamp": [
+          "oklch(15% 0.024 263.7)",
+          "oklch(25% 0.036 263.7)",
+          "oklch(36% 0.044 263.7)",
+          "oklch(48% 0.048 263.7)",
+          "oklch(61% 0.045 263.7)",
+          "oklch(73% 0.037 263.7)",
+          "oklch(84% 0.026 263.7)",
+          "oklch(95% 0.010 263.7)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "خاکستری متمایل به آبی",
+        "canonical": "#516079",
+        "tonalRamp": [
+          "oklch(15% 0.023 260.5)",
+          "oklch(25% 0.033 260.5)",
+          "oklch(36% 0.041 260.5)",
+          "oklch(48% 0.044 260.5)",
+          "oklch(61% 0.042 260.5)",
+          "oklch(73% 0.035 260.5)",
+          "oklch(84% 0.024 260.5)",
+          "oklch(95% 0.009 260.5)"
+        ]
+      },
+      "divider": {
+        "role": "neutral",
+        "displayName": "خط جداکننده",
+        "canonical": "#d6dfeb",
+        "tonalRamp": [
+          "oklch(15% 0.010 255.5)",
+          "oklch(25% 0.014 255.5)",
+          "oklch(36% 0.018 255.5)",
+          "oklch(48% 0.019 255.5)",
+          "oklch(61% 0.018 255.5)",
+          "oklch(73% 0.015 255.5)",
+          "oklch(84% 0.010 255.5)",
+          "oklch(95% 0.004 255.5)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "کادر فیلد",
+        "canonical": "#aebcd0",
+        "tonalRamp": [
+          "oklch(15% 0.017 257.2)",
+          "oklch(25% 0.024 257.2)",
+          "oklch(36% 0.030 257.2)",
+          "oklch(48% 0.032 257.2)",
+          "oklch(61% 0.031 257.2)",
+          "oklch(73% 0.025 257.2)",
+          "oklch(84% 0.017 257.2)",
+          "oklch(95% 0.007 257.2)"
+        ]
+      },
+      "subtle": {
+        "role": "neutral",
+        "displayName": "سطح کم‌رنگ",
+        "canonical": "#f5f8fc",
+        "tonalRamp": [
+          "oklch(15% 0.003 255.5)",
+          "oklch(25% 0.005 255.5)",
+          "oklch(36% 0.006 255.5)",
+          "oklch(48% 0.006 255.5)",
+          "oklch(61% 0.006 255.5)",
+          "oklch(73% 0.005 255.5)",
+          "oklch(84% 0.003 255.5)",
+          "oklch(95% 0.001 255.5)"
+        ]
+      },
+      "tint": {
+        "role": "neutral",
+        "displayName": "سرستون و عنوان پنل",
+        "canonical": "#eaf0f8",
+        "tonalRamp": [
+          "oklch(15% 0.006 255.5)",
+          "oklch(25% 0.009 255.5)",
+          "oklch(36% 0.012 255.5)",
+          "oklch(48% 0.013 255.5)",
+          "oklch(61% 0.012 255.5)",
+          "oklch(73% 0.010 255.5)",
+          "oklch(84% 0.007 255.5)",
+          "oklch(95% 0.003 255.5)"
+        ]
+      },
+      "positive": {
+        "role": "secondary",
+        "displayName": "سبز افزایش",
+        "canonical": "#086347",
+        "tonalRamp": [
+          "oklch(15% 0.046 165.1)",
+          "oklch(25% 0.067 165.1)",
+          "oklch(36% 0.083 165.1)",
+          "oklch(48% 0.090 165.1)",
+          "oklch(61% 0.086 165.1)",
+          "oklch(73% 0.071 165.1)",
+          "oklch(84% 0.049 165.1)",
+          "oklch(95% 0.019 165.1)"
+        ]
+      },
+      "negative": {
+        "role": "secondary",
+        "displayName": "قرمز کاهش",
+        "canonical": "#9c3d35",
+        "tonalRamp": [
+          "oklch(15% 0.066 27.6)",
+          "oklch(25% 0.096 27.6)",
+          "oklch(36% 0.118 27.6)",
+          "oklch(48% 0.129 27.6)",
+          "oklch(61% 0.122 27.6)",
+          "oklch(73% 0.101 27.6)",
+          "oklch(84% 0.069 27.6)",
+          "oklch(95% 0.027 27.6)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "عنوان صفحه",
+        "purpose": "عنوان صفحه‌های اصلی کنار ناوبری."
+      },
+      "symbol": {
+        "displayName": "تیتر نماد",
+        "purpose": "عنوان جمع‌وجور ورقه در نوار نماد."
+      },
+      "title": {
+        "displayName": "عنوان بخش",
+        "purpose": "سربرگ پنل‌های تحلیل."
+      },
+      "body": {
+        "displayName": "متن پایه",
+        "purpose": "متن و اطلاعات اجرایی."
+      },
+      "label": {
+        "displayName": "برچسب فرم",
+        "purpose": "نام کنترل و زمینهٔ گزارش."
+      },
+      "metric": {
+        "displayName": "عدد شاخص",
+        "purpose": "رقم هم‌عرض در جدول خلاصه."
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "wide-desktop",
+        "value": "1100px"
+      },
+      {
+        "name": "split-symbol-bar",
+        "value": "1000px"
+      },
+      {
+        "name": "single-column",
+        "value": "820px"
+      },
+      {
+        "name": "compact",
+        "value": "540px"
+      },
+      {
+        "name": "small-phone",
+        "value": "360px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "دکمهٔ اقدام اصلی",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "اعمال دامنه و تاریخ گزارش.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><button type='button' class='ds-primary'>نمایش گزارش‌ها</button></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds button{font:650 .85rem/1.6 Vazirmatn,Tahoma,sans-serif;min-height:40px;border:1px solid var(--field,#aebcd0);border-radius:7px;padding:.43rem .65rem;color:var(--ink,#101b32);background:var(--paper,#fff);cursor:pointer}.ds button:hover{background:var(--subtle,#f5f8fc)} .ds .ds-primary{background:var(--accent,#0858c7);border-color:var(--accent,#0858c7);color:#fff}.ds .ds-primary:hover{background:var(--accent-hover,#0649a6)}"
+    },
+    {
+      "name": "دکمهٔ معمول",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "بازنشانی انتخاب گزارش یا اقدام مکمل.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><button type='button'>بازگشت به آخرین گزارش</button></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds button{font:650 .85rem/1.6 Vazirmatn,Tahoma,sans-serif;min-height:40px;border:1px solid var(--field,#aebcd0);border-radius:7px;padding:.43rem .65rem;color:var(--ink,#101b32);background:var(--paper,#fff);cursor:pointer}.ds button:hover{background:var(--subtle,#f5f8fc)}"
+    },
+    {
+      "name": "واچ‌لیست انتخاب‌شده",
+      "kind": "button",
+      "refersTo": "button-watch-selected",
+      "description": "نماد در فهرست پیگیری ذخیره شده است.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><button type='button' aria-pressed='true'>حذف از واچ‌لیست</button></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds button{font:650 .85rem/1.6 Vazirmatn,Tahoma,sans-serif;min-height:40px;border:1px solid var(--field,#aebcd0);border-radius:7px;padding:.43rem .65rem;color:var(--ink,#101b32);background:var(--paper,#fff);cursor:pointer}.ds button:hover{background:var(--subtle,#f5f8fc)} .ds button[aria-pressed=true]{background:var(--selection,#dceaff);color:var(--accent,#0858c7);border-color:var(--accent,#0858c7)}"
+    },
+    {
+      "name": "کنترل دامنهٔ صورت مالی",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "انتخاب شرکت اصلی یا تلفیقی.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><label class='ds-label'>دامنهٔ صورت مالی<select><option>شرکت اصلی</option><option>تلفیقی</option></select></label></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-label{display:grid;gap:3px;color:var(--muted,#516079);font-size:.81rem;font-weight:550}.ds select{font:inherit;min-height:40px;padding:.43rem .65rem;border:1px solid var(--field,#aebcd0);border-radius:7px;background:var(--paper,#fff);color:var(--ink,#101b32)}"
+    },
+    {
+      "name": "جست‌وجوی نماد",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "نام نماد با دکمهٔ ارسال در یک قاب.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><label class='ds-search' aria-label='نام نماد بورسی'><input type='search' placeholder='جست‌وجوی نماد'><button type='button' aria-label='جست‌وجو'><svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' aria-hidden='true'><circle cx='10.5' cy='10.5' r='5.5'/><path d='m15 15 4.5 4.5'/></svg></button></label></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-search{display:flex;background:var(--subtle,#f5f8fc);border:1px solid var(--field,#aebcd0);border-radius:7px}.ds-search input{min-width:0;flex:1;font:inherit;border:0;border-radius:7px;background:transparent;padding:.45rem .7rem}.ds-search button{display:grid;place-items:center;min-width:42px;min-height:40px;border:0;border-radius:7px;background:transparent;color:inherit;cursor:pointer}.ds-search button:hover{background:var(--selection,#dceaff)}"
+    },
+    {
+      "name": "ناوبری عمومی",
+      "kind": "nav",
+      "refersTo": "nav-current",
+      "description": "انتخاب صفحهٔ تحلیل، دیده‌بان یا واچ‌لیست.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><nav class='ds-nav' aria-label='بخش‌های نمادنگار'><button type='button' aria-current='page'>تحلیل نماد</button><button type='button'>دیده‌بان بازار</button><button type='button'>واچ‌لیست</button></nav></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-nav{display:flex;gap:.35rem;flex-wrap:wrap}.ds-nav button{font:650 .88rem/1.6 Vazirmatn,Tahoma,sans-serif;min-height:42px;border:0;border-radius:6px;padding:0 .72rem;background:transparent;color:inherit;cursor:pointer}.ds-nav button:hover{background:var(--subtle,#f5f8fc)}.ds-nav button[aria-current]{background:var(--selection,#dceaff);color:var(--accent,#0858c7)}"
+    },
+    {
+      "name": "پنل زمینهٔ گزارش",
+      "kind": "card",
+      "refersTo": "report-panel",
+      "description": "عنوان رنگ‌ملایم و سطرهای مقایسه با مقدار هم‌تراز.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><section class='ds-panel'><h3>مقایسه و زمینهٔ گزارش</h3><p><span>درآمد عملیاتی</span><strong>۲۵۰٫۹ همت</strong></p><p><span>رشد درآمد نسبت به دورهٔ مشابه</span><strong class='ds-up'>۵۶٪</strong></p></section></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-panel{background:var(--paper,#fff);border:1px solid var(--line,#d6dfeb);border-radius:9px;padding:16px}.ds-panel h3{font-size:1.07rem;margin:-16px -16px 12px;padding:.56rem 16px;border-radius:8px 8px 0 0;background:var(--tint,#eaf0f8);border-bottom:1px solid var(--line,#d6dfeb)}.ds-panel p{display:flex;justify-content:space-between;gap:.75rem;margin:0;padding-block:.48rem;font-size:.88rem;border-bottom:1px solid var(--line,#d6dfeb)}.ds-panel strong{white-space:nowrap;font-variant-numeric:tabular-nums}.ds-up{color:var(--up,#086347)}"
+    },
+    {
+      "name": "ردیف شاخص مالی",
+      "kind": "custom",
+      "refersTo": "metric-value",
+      "description": "نام موضوع، عدد و تعریف قابل باز شدن در یک سطر.",
+      "html": "<div class=\"ds\" dir=\"rtl\"><table class='ds-metrics'><tbody><tr><th scope='row'>سودآوری</th><td>۲۹٫۹٪</td><td><details><summary>حاشیهٔ سود ناخالص</summary><p>سهم درآمد عملیاتی پس از کسر بهای تمام‌شده.</p></details></td></tr></tbody></table></div>",
+      "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-metrics{border:1px solid var(--line,#d6dfeb);border-spacing:0;border-radius:9px;overflow:clip;table-layout:fixed;width:100%;text-align:start;font-variant-numeric:tabular-nums}.ds-metrics th,.ds-metrics td{padding:.72rem .8rem;text-align:start;overflow-wrap:anywhere}.ds-metrics th{width:25%;background:var(--tint,#eaf0f8);font-size:.98rem;font-weight:750}.ds-metrics td:nth-child(2){width:25%;font-size:1.42rem;font-weight:780;border-inline:1px solid var(--line,#d6dfeb)}.ds-metrics td:last-child{background:var(--subtle,#f5f8fc);font-size:.89rem}.ds-metrics summary{cursor:pointer}.ds-metrics summary:hover{color:var(--accent,#0858c7)}.ds-metrics p{font-size:.82rem;color:var(--muted,#516079)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "میز کار فشردهٔ تحلیل سهام",
+    "overview": "جهت بصری نمادنگار، میز کار فشردهٔ تحلیل سهام است. زمینهٔ سفید و آبی سرد، خطوط ظریف و ارقام هم‌عرض به مقایسهٔ سریع کمک می‌کنند. عنوان و مبلغ در مقیاس رابط می‌مانند و برای خواندن عدد، دوره و منبع کنار آن در دسترس است.\n\nساده‌سازی از مسیر دسته‌بندی و توضیح دقیق انجام می‌شود. نام شاخص مالی حفظ می‌شود و تعریف شاخص یا فرمول، در همان زمینه باز می‌شود.",
+    "keyCharacteristics": [
+      "زمینهٔ روشن و سرد با آبی متمرکز روی انتخاب و اقدام",
+      "جدول پیوسته با ستون‌های هم‌تراز و اطلاعات منبع در دسترس",
+      "هویت فشردهٔ نماد و کنترل‌های قابل پیش‌بینی"
+    ],
+    "rules": [],
+    "dos": [
+      "عدد مالی را با عنوان دقیق، واحد و دورهٔ مبنا همراه کن.",
+      "در جدول از ارقام هم‌عرض و تراز منطقی راست‌به‌چپ استفاده کن.",
+      "پیوند گزارش مبنا را در همان بخش قرار بده و فوکوس کیبورد را واضح نگه دار."
+    ],
+    "donts": [
+      "برای نام نماد سربرگ نمایشی یا عدد درشتِ بی‌تناسب نساز.",
+      "رنگ موضوعیِ جداگانه به شاخص‌های مالی نده و وضعیت را صرفاً با رنگ بیان نکن.",
+      "سایهٔ برجسته یا کارت‌های تزئینی به جدول تحلیلی اضافه نکن."
+    ]
+  }
+}
