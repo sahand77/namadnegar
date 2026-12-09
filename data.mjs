@@ -244,14 +244,22 @@ function sectorFor(quote) {
   return name;
 }
 
-export async function overview(symbol, { asof = '', scope = 'issuer', selected = '', detail = false } = {}) {
-  const [source, quoteResult] = await Promise.allSettled([archive(symbol, asof, detail), asof ? null : market(symbol)]);
+export async function overview(symbol, { asof = '', scope = 'issuer', selected = '', detail = false, onProgress } = {}) {
+  const [source, quoteResult] = await Promise.allSettled([
+    archive(symbol, asof, detail).finally(() => onProgress?.({ step: 'archiveChecked' })),
+    asof ? null : market(symbol).finally(() => onProgress?.({ step: 'marketChecked' })),
+  ]);
   const quote = quoteResult.status === 'fulfilled' ? quoteResult.value : null;
   const company = catalog.find(item => item.symbol === symbol) ?? {
     symbol, name: quote?.name || symbol, industry: sectorFor(quote),
   };
   if (source.status === 'rejected' && !quote) throw new Error('Sources unavailable');
   const reports = source.status === 'fulfilled' ? source.value.reports : [];
+  onProgress?.({
+    step: 'sources', reports: reports.length, archiveAvailable: source.status === 'fulfilled',
+    saved: Boolean(source.value?.saved), indexed: Boolean(source.value?.indexed),
+    marketAvailable: Boolean(quote?.price && quote?.shares),
+  });
   const eligible = reports.filter(row => row.period && row.excel);
   const allFinancial = eligible.filter(row => row.kind === 'financial');
   const requested = allFinancial.find(row => row.id === selected ||
@@ -275,13 +283,16 @@ export async function overview(symbol, { asof = '', scope = 'issuer', selected =
   ].map(row => [row.id, row]));
   const parsedReports = new Map();
   const queue = [...requestedReports.values()];
+  const total = queue.length;
   let unreadable = 0;
+  onProgress?.({ step: 'reports', total, checked: 0, unreadable });
   await Promise.all(Array.from({ length: Math.min(5, queue.length) }, async () => {
     while (queue.length) {
       const row = queue.shift();
       const result = await parse(row).catch(() => null);
       if (result) parsedReports.set(row.id, result);
       else unreadable += 1;
+      onProgress?.({ step: 'reports', total, checked: parsedReports.size + unreadable, unreadable });
     }
   }));
   let statement = parsedReports.get(chosen?.id) ?? null;

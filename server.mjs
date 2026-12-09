@@ -38,12 +38,30 @@ const server = createServer(async (request, response) => {
       (selected && !/^(?:\d{1,14}|i[a-f0-9]{20})$/.test(selected))) {
     return json(response, 400, { error: 'نماد، تاریخ شمسی یا شناسهٔ گزارش معتبر نیست.' });
   }
+  const stream = url.searchParams.get('progress') === '1';
+  const send = event => {
+    if (!response.destroyed) response.write(JSON.stringify(event) + '\n');
+  };
+  if (stream) {
+    response.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no',
+    });
+    response.flushHeaders();
+  }
   try {
-    return json(response, 200, await overview(symbol, { asof, scope, selected, detail: url.searchParams.get('detail') === '1' }));
+    const result = await overview(symbol, {
+      asof, scope, selected, detail: url.searchParams.get('detail') === '1',
+      onProgress: stream ? progress => send({ progress }) : undefined,
+    });
+    if (!stream) return json(response, 200, result);
+    send({ result });
   } catch (error) {
     console.warn('Overview:', symbol, error.message);
-    return json(response, 502, { error: 'دیتای نماد در دسترس نیست. املای نماد و اتصال به منابع را بررسی کن.' });
+    const body = { error: 'دیتای نماد در دسترس نیست. املای نماد و اتصال به منابع را بررسی کن.' };
+    if (!stream) return json(response, 502, body);
+    send(body);
   }
+  response.end();
 });
 
 server.listen(Number(process.env.PORT ?? 4173), '127.0.0.1', () => {

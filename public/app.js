@@ -40,8 +40,22 @@ const val = (data, key, field = 'current') => data.statement?.values?.[key]?.[fi
 const ratioPercent = input => numeric(input) ? percent(input * 100) : EMPTY;
 const key = row => [row.market, row.name, row.unit.replace(/\s/g, '')].join('|');
 
-async function api(path, params) {
+async function api(path, params, onProgress) {
   const response = await fetch(path + (params ? '?' + new URLSearchParams(params) : ''));
+  if (response.ok && response.headers.get('Content-Type')?.startsWith('application/x-ndjson')) {
+    let pending = '';
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+      const lines = (pending + chunk).split('\n');
+      pending = lines.pop();
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        if (event.result) return event.result;
+        if (event.progress) onProgress?.(event.progress);
+      }
+    }
+    throw new Error('ارتباط هنگام دریافت دیتا قطع شد.');
+  }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error);
   return result;
@@ -353,18 +367,73 @@ function renderSymbol(data) {
   renderChart(data.monthlyHistory);
 }
 
+function showSymbolLoading() {
+  const scope = state.report ? 'گزارش انتخاب‌شده از آرشیو' :
+    state.scope === 'group' ? 'صورت مالی تلفیقی' : 'صورت مالی شرکت اصلی';
+  main.innerHTML = '<section class="panel symbol-loading" aria-labelledby="loading-title">' +
+    '<header class="loading-header"><div><p>در حال آماده‌سازی تحلیل</p><h1 id="loading-title">' +
+    '<bdi>' + escape(state.symbol) + '</bdi></h1></div><p class="loading-time">زمان سپری‌شده <strong>۰ ثانیه</strong></p>' +
+    '<p class="loading-context">' + scope + ' · ' + (state.asof ? 'اطلاعیه‌ها تا ' + date(state.asof) : 'آخرین اطلاعیه‌ها') +
+    '</p></header><ul class="loading-steps" aria-live="polite">' +
+    '<li><strong>آرشیو گزارش‌ها</strong><span data-loading-archive>در حال بررسی اطلاعیه‌های کدال…</span></li>' +
+    '<li><strong>قیمت و تعداد سهام</strong><span data-loading-market>' +
+    (state.asof ? 'برای تحلیل تاریخی استفاده نمی‌شود.' : 'در حال بررسی دیتای بازار…') + '</span></li>' +
+    '<li><strong>استخراج ارقام گزارش‌ها</strong><span data-loading-reports>در انتظار فهرست گزارش‌ها</span></li>' +
+    '</ul><progress class="loading-progress" aria-label="پیشرفت بررسی گزارش‌ها"></progress></section>';
+
+  const card = main.querySelector('.symbol-loading');
+  const archive = card.querySelector('[data-loading-archive]');
+  const market = card.querySelector('[data-loading-market]');
+  const reports = card.querySelector('[data-loading-reports]');
+  const progress = card.querySelector('progress');
+  const clock = card.querySelector('.loading-time strong');
+  const start = window.performance.now();
+  const historical = Boolean(state.asof);
+  const timer = setInterval(() => {
+    if (!card.isConnected) return clearInterval(timer);
+    clock.textContent = num(Math.floor((window.performance.now() - start) / 1000), false) + ' ثانیه';
+  }, 1000);
+  return {
+    stop: () => clearInterval(timer),
+    update(event) {
+      if (!card.isConnected) return;
+      if (event.step === 'archiveChecked') archive.textContent = 'بررسی فهرست اطلاعیه‌ها پایان یافت.';
+      if (event.step === 'marketChecked') market.textContent = 'بررسی دیتای بازار پایان یافت.';
+      if (event.step === 'sources') {
+        archive.textContent = event.archiveAvailable ? num(event.reports, false) + ' اطلاعیه پیدا شد' +
+          (event.saved ? '، با استفاده از فهرست ذخیره‌شده' : event.indexed ? '، با استفاده از فهرست ارزنما' : '') + '.' :
+          'آرشیو گزارش‌ها در دسترس نبود.';
+        if (!historical) market.textContent = event.marketAvailable ?
+          'قیمت و تعداد سهام آماده است.' : 'قیمت یا تعداد سهام در دسترس نبود.';
+      }
+      if (event.step === 'reports') {
+        reports.textContent = event.total ? num(event.checked, false) + ' از ' + num(event.total, false) +
+          ' گزارش بررسی شد' + (event.unreadable ? '، ' + num(event.unreadable, false) + ' گزارش بدون ارقام قابل استخراج' : '') + '.' :
+          'گزارشی برای استخراج ارقام پیدا نشد.';
+        progress.hidden = !event.total;
+        if (event.total) {
+          progress.max = event.total;
+          progress.value = event.checked;
+        }
+      }
+    },
+  };
+}
+
 async function openSymbol(symbol, options = {}) {
   state.view = 'symbol';
   state.symbol = symbol.trim();
   if (!options.keep) Object.assign(state, { asof: '', scope: 'issuer', report: '' });
   setNavigation();
   const request = ++state.request;
-  main.innerHTML = message('در حال دریافت گزارش‌های «' + state.symbol + '» و محاسبهٔ شاخص‌ها…');
+  const loading = showSymbolLoading();
   const url = new URL(location.href);
   url.searchParams.set('symbol', state.symbol);
   history.replaceState(null, '', url);
   try {
-    const response = await api('/api/overview', { symbol: state.symbol, asof: state.asof, detail: 1, scope: state.scope, report: state.report });
+    const response = await api('/api/overview', {
+      symbol: state.symbol, asof: state.asof, detail: 1, scope: state.scope, report: state.report, progress: 1,
+    }, loading.update);
     if (request !== state.request) return;
     state.symbol = response.company.symbol;
     state.overview = response;
@@ -372,7 +441,9 @@ async function openSymbol(symbol, options = {}) {
     renderSymbol(response);
   } catch (error) {
     if (request === state.request) main.innerHTML = message(error.message, 'error') +
-      '<button class="button" data-reset>تلاش دوباره</button>';
+      '<button class="button" data-retry>تلاش دوباره</button>';
+  } finally {
+    loading.stop();
   }
 }
 
@@ -521,6 +592,7 @@ main.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.hasAttribute('data-reset')) openSymbol(state.symbol);
+  if (button.hasAttribute('data-retry')) openSymbol(state.symbol, { keep: true });
   if (button.dataset.symbol) openSymbol(button.dataset.symbol);
   if (button.dataset.report) {
     state.report = button.dataset.report;
