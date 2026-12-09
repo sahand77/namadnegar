@@ -36,6 +36,8 @@ const marketDate = input => {
   return Number.isNaN(parsed.valueOf()) ? input :
     new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeZone: 'Asia/Tehran' }).format(parsed);
 };
+const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+const reportMonth = period => monthNames[Number(period.slice(5, 7)) - 1] || persian(period);
 const val = (data, key, field = 'current') => data.statement?.values?.[key]?.[field];
 const ratioPercent = input => numeric(input) ? percent(input * 100) : EMPTY;
 const key = row => [row.market, row.name, row.unit.replace(/\s/g, '')].join('|');
@@ -61,20 +63,22 @@ async function api(path, params, onProgress) {
   return result;
 }
 
-function metric(label, value, hint, source, css = '') {
-  return '<article class="metric"><h3>' + label + '</h3><strong class="' + css + '">' + value +
-    '</strong><small class="muted">' + hint + '</small>' + (source || '') + '</article>';
+function metric(topic, label, value, explanation, sources, category) {
+  return '<tr id="metric-' + category + '"><th scope="row">' + topic + '</th><td class="metric-value">' +
+    value + '</td><td><details><summary>' + label + '</summary><div class="metric-note"><p>' +
+    explanation + '</p>' + sources + '</div></details></td></tr>';
 }
 function row(label, value) {
   return '<div class="info-row"><span>' + label + '</span><strong>' + value + '</strong></div>';
 }
 function table(headings, rows) {
-  return '<div class="scroll-table"><table><thead><tr>' + headings.map(text => '<th scope="col">' + text + '</th>').join('') +
+  return '<div class="scroll-table" tabindex="0" role="region" aria-label="جدول ' + headings[0] + '"><table><thead><tr>' + headings.map(text => '<th scope="col">' + text + '</th>').join('') +
     '</tr></thead><tbody>' + rows.map(values => '<tr>' + values.map(value => '<td>' + value + '</td>').join('') +
       '</tr>').join('') + '</tbody></table></div>';
 }
 function panel(title, body, options = {}) {
-  return '<section class="panel ' + (options.wide ? 'wide' : '') + '"><div class="section-top"><h2>' + title + '</h2>' +
+  const id = options.id ? ' id="' + options.id + '"' : '';
+  return '<section' + id + ' class="panel ' + (options.wide ? 'wide' : '') + '"><div class="section-top"><h2>' + title + '</h2>' +
     (options.aside || '') + '</div>' + body + '</section>';
 }
 function message(value, css = '') {
@@ -93,7 +97,7 @@ function coverage(data) {
   if (data.coverage.saved) issues.push('فهرست زندهٔ کدال در دسترس نبود. تحلیل بر اساس گزارش‌های کدال با لینک ذخیره‌شده نمایش داده می‌شود.');
   if (data.coverage.incomplete) issues.push('بخشی از فهرست گزارش‌ها از کدال دریافت نشد.');
   if (data.coverage.unreadable) issues.push(num(data.coverage.unreadable) + ' گزارش عددی قابل استخراج نداشت.');
-  return issues.length ? message(issues.join(' ')) : '';
+  return issues.length ? message(issues.join(' '), 'coverage') : '';
 }
 
 let chartObserver;
@@ -101,7 +105,7 @@ function renderChart(history) {
   chartObserver?.disconnect();
   const canvas = document.querySelector('#monthly-chart');
   if (!canvas) return;
-  const items = history.filter(report => numeric(report.sales)).toReversed();
+  const items = history.filter(report => numeric(report.sales)).slice(0, 6).toReversed();
   if (items.length < 2) { canvas.closest('.chart').hidden = true; return; }
   function draw() {
     const width = canvas.clientWidth;
@@ -112,31 +116,33 @@ function renderChart(history) {
     canvas.height = height * scale;
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
-    ctx.font = '12px Vazirmatn, Tahoma';
-    const max = Math.max(1, ...items.map(report => report.sales));
+    ctx.font = (width < 420 ? '12px' : '15px') + ' Vazirmatn, Tahoma';
+    const highest = Math.max(1, ...items.map(report => report.sales));
+    const tickSize = 10 ** Math.floor(Math.log10(highest / 4));
+    const max = Math.ceil(highest / (4 * tickSize)) * 4 * tickSize;
     const min = Math.min(0, ...items.map(report => report.sales));
-    const step = (width - 63) / items.length;
-    const y = value => 12 + (max - value) * (height - 41) / (max - min);
+    const step = (width - 46) / items.length;
+    const y = value => 17 + (max - value) * (height - 44) / (max - min);
     ctx.textAlign = 'right';
     for (let tick = 0; tick <= 4; tick += 1) {
       const value = min + tick * (max - min) / 4;
-      ctx.strokeStyle = '#dce8dd';
+      ctx.strokeStyle = '#d9e1eb';
       ctx.beginPath();
-      ctx.moveTo(50, y(value));
-      ctx.lineTo(width, y(value));
+      ctx.moveTo(38, y(value));
+      ctx.lineTo(width - 8, y(value));
       ctx.stroke();
-      ctx.fillStyle = '#52635b';
-      ctx.fillText(num(value / 1e7), 45, y(value) + 4);
+      ctx.fillStyle = '#516079';
+      ctx.fillText(num(value / 1e7), 32, y(value) + 4);
     }
+    const barWidth = step * .72;
     items.forEach((item, index) => {
-      const x = 50 + step * index + step * .14;
-      ctx.fillStyle = index === items.length - 1 ? '#146349' : '#a9cdb7';
-      ctx.fillRect(x, Math.min(y(item.sales), y(0)), step * .72, Math.max(1, Math.abs(y(0) - y(item.sales))));
-      if (step > 44 || index % Math.ceil(44 / step) === 0 || index === items.length - 1) {
-        ctx.fillStyle = '#52635b';
-        ctx.textAlign = 'center';
-        ctx.fillText(persian(item.period.slice(2, 7)), x + step * .36, height - 7);
-      }
+      const center = 38 + step * (index + .5);
+      ctx.fillStyle = '#0858c7';
+      ctx.fillRect(center - barWidth / 2, Math.min(y(item.sales), y(0)), barWidth, Math.max(1, Math.abs(y(0) - y(item.sales))));
+      ctx.fillStyle = '#172439';
+      ctx.textAlign = 'center';
+      ctx.fillText(num(item.sales / 1e7), center, Math.min(y(item.sales), y(0)) - 6, barWidth + 5);
+      ctx.fillText(step >= 58 ? reportMonth(item.period) : persian(item.period.slice(2, 7)), center, height - 7);
     });
   }
   chartObserver = new ResizeObserver(draw);
@@ -149,8 +155,8 @@ function reportControls(data) {
     '<label class="control">دامنهٔ صورت مالی<select name="scope"><option value="issuer">شرکت اصلی</option><option value="group"' +
     (data.scope === 'group' ? ' selected' : '') + '>تلفیقی</option></select></label>' +
     '<label class="control">آنچه تا این تاریخ منتشر شده<input name="asof" dir="ltr" value="' + escape(state.asof) +
-    '" placeholder="۱۴۰۵/۰۸/۳۰" maxlength="10"></label>' +
-    '<button type="submit" class="button">نمایش گزارش‌ها</button>' +
+    '" placeholder="آخرین گزارش‌ها" maxlength="10" inputmode="text"></label>' +
+    '<button type="submit" class="button primary">نمایش گزارش‌ها</button>' +
     (state.asof || state.report ? '<button type="button" class="button" data-reset>بازگشت به آخرین گزارش</button>' : '') + '</form>';
 }
 
@@ -158,12 +164,14 @@ function performance(data) {
   const { recent, comparable, monthlyHistory, metrics } = data;
   if (recent?.portfolio) {
     const portfolio = recent.portfolio;
-    return panel('پرتفوی سرمایه‌گذاری', row('ارزش بازار سرمایه‌گذاری‌های بورسی طبق گزارش', money(portfolio.listedMarket)) +
+    return { overview: panel('پرتفوی سرمایه‌گذاری', row('ارزش بازار سرمایه‌گذاری‌های بورسی طبق گزارش', money(portfolio.listedMarket)) +
       row('بهای تمام‌شدهٔ سرمایه‌گذاری‌های بورسی', money(portfolio.listedCost)) +
       row('بهای تمام‌شدهٔ سرمایه‌گذاری‌های غیربورسی', money(portfolio.unlistedCost)),
-    { aside: link(recent.url, 'گزارش ' + persian(recent.period)) });
+    { id: 'sales', aside: link(recent.url, 'گزارش ' + persian(recent.period)) }), details: '' };
   }
-  if (!recent) return panel('عملکرد ماهانه', '<p class="muted">جدول استاندارد مقدار و نرخ فروش برای آخرین گزارش این نماد استخراج نشد. اطلاعیه‌های ناشر در پایین صفحه در دسترس‌اند.</p>');
+  if (!recent) return { overview: panel('عملکرد ماهانه',
+    '<p class="muted">جدول استاندارد مقدار و نرخ فروش برای آخرین گزارش این نماد استخراج نشد. اطلاعیه‌های ناشر در پایین صفحه در دسترس‌اند.</p>',
+    { id: 'sales' }), details: '' };
   const prior = new Map((comparable?.products || []).map(item => [key(item), item]));
   const products = recent.products.toSorted((a, b) => b.sales - a.sales);
   const productRows = products.map(item => {
@@ -173,13 +181,19 @@ function performance(data) {
       percent(relative(item.sales, base?.sales))];
   });
   const sources = link(recent.url, 'گزارش ' + persian(recent.period));
-  return panel('عملکرد ماهانه', '<p class="meta">مبلغ به همت و نرخ به ریال برای واحد درج‌شده در گزارش</p>' +
-    '<div class="chart"><canvas id="monthly-chart" role="img" aria-label="نمودار مبلغ فروش ماهانه. دیتای نمودار در جدول دوره‌ها آمده است."></canvas></div>' +
-    row('آخرین فروش گزارش‌شده', money(recent.sales)) + row('تغییر نسبت به ماه مشابه', percent(metrics.monthlyGrowth)) +
-    '<details><summary>مقدار و نرخ فروش محصولات</summary>' + table(['محصول', 'مقدار فروش', 'نرخ فروش', 'مبلغ', 'رشد سالانه مبلغ'], productRows) +
-    (comparable ? '<p class="meta">' + link(comparable.url, 'گزارش ماه مشابه سال قبل') + '</p>' : '') + '</details>' +
-    '<details><summary>جدول دوره‌های ماهانه</summary>' + table(['پایان دوره', 'فروش', 'منبع'],
-      monthlyHistory.map(report => [date(report.period), money(report.sales), link(report.url, 'کدال')])) + '</details>', { aside: sources });
+  return {
+    overview: panel('فروش ماهانه',
+      '<div class="chart"><canvas id="monthly-chart" role="img" aria-label="نمودار مبلغ فروش ماهانه. دیتای نمودار در جدول دوره‌ها آمده است."></canvas></div>',
+    { id: 'sales', aside: '<span class="panel-total"><strong>' + escape(reportMonth(recent.period)) + ' · ' +
+      money(recent.sales) + '</strong></span>' }),
+    details: panel('جزئیات عملکرد ماهانه',
+      '<p class="meta">مبلغ به همت و نرخ به ریال برای واحد درج‌شده در گزارش · تغییر نسبت به ماه مشابه ' +
+      percent(metrics.monthlyGrowth) + ' · ' + sources + '</p>' +
+      '<details><summary>مقدار و نرخ فروش محصولات</summary>' + table(['محصول', 'مقدار فروش', 'نرخ فروش', 'مبلغ', 'رشد سالانه مبلغ'], productRows) +
+      (comparable ? '<p class="meta">' + link(comparable.url, 'گزارش ماه مشابه سال قبل') + '</p>' : '') + '</details>' +
+      '<details><summary>جدول دوره‌های ماهانه</summary>' + table(['پایان دوره', 'فروش', 'منبع'],
+        monthlyHistory.map(report => [date(report.period), money(report.sales), link(report.url, 'کدال')])) + '</details>'),
+  };
 }
 
 function relative(current, prior) {
@@ -231,7 +245,7 @@ function changes(data) {
 
 function accounts(data) {
   const { statement, metrics, financialHistory, company } = data;
-  if (!statement) return panel('صورت‌های مالی', '<p class="muted">برای این انتخاب، صورت مالی قابل محاسبه در آرشیو دریافت‌شده پیدا نشد.</p>', { wide: true });
+  if (!statement) return panel('صورت‌های مالی', '<p class="muted">برای این انتخاب، صورت مالی قابل محاسبه در آرشیو دریافت‌شده پیدا نشد.</p>', { id: 'financials', wide: true });
   const bank = company.industry === 'بانک';
   const source = link(statement.url, 'مشاهدهٔ صورت مالی');
   const summary = bank
@@ -254,7 +268,7 @@ function accounts(data) {
     ' · انتشار ' + date(statement.published) + ' · ارقام جریان به‌صورت تجمعی دوره</p>' + summary.join('') +
     (statement.annualSource ? '<p class="meta">' + link(statement.annualSource.url, 'صورت مالی سالانهٔ مبنای سود ۱۲ ماهه') + '</p>' : '') +
     '<details><summary>روند صورت‌های مالی</summary>' + table(['پایان دوره', 'طول دوره', 'درآمد عملیاتی', 'سود عملیاتی',
-    'سود خالص', 'نقد عملیاتی', 'منبع'], history) + '</details>', { wide: true, aside: source });
+    'سود خالص', 'نقد عملیاتی', 'منبع'], history) + '</details>', { id: 'financials', wide: true, aside: source });
 }
 
 function energyCosts(recent) {
@@ -273,7 +287,7 @@ function disclosures(data) {
   ]);
   return panel('آرشیو گزارش‌ها و اصلاحیه‌ها', entries.length ? '<details><summary>نمایش ' + num(entries.length) +
     ' اطلاعیه</summary>' + table(['اطلاعیهٔ کدال', 'زمان انتشار', 'تحلیل'], entries) + '</details>' :
-    '<p class="muted">اطلاعیه‌ای برای این انتخاب دریافت نشد.</p>', { wide: true });
+    '<p class="muted">اطلاعیه‌ای برای این انتخاب دریافت نشد.</p>', { id: 'reports', wide: true });
 }
 
 function input(name, title, initial = '', attributes = '') {
@@ -319,7 +333,7 @@ function scenario(data) {
     (holding ? 'nav' : bank ? 'pb' : 'pe') + '"><div class="grid scenario-form">' + inputs.join('') +
     '</div><button class="button primary" type="submit">محاسبهٔ بازه</button></form><div id="scenario-result" aria-live="polite"></div>' +
     (numeric(metrics.pe) || numeric(metrics.pb) ? '<p class="meta">ضرایب مشاهده‌شدهٔ نماد · نسبت P/E ' + multiple(metrics.pe) +
-      ' · نسبت P/B ' + multiple(metrics.pb) + '</p>' : ''), { wide: true, aside: data.statement ? link(data.statement.url, 'منبع ارقام پایه') : '' });
+      ' · نسبت P/B ' + multiple(metrics.pb) + '</p>' : ''), { id: 'valuation', wide: true, aside: data.statement ? link(data.statement.url, 'منبع ارقام پایه') : '' });
 }
 
 function dcf(data) {
@@ -339,31 +353,60 @@ function dcf(data) {
     '</div><button class="button primary">محاسبهٔ بازه با DCF</button></form><div id="dcf-result" aria-live="polite"></div>', { wide: true });
 }
 
+function reportContext(data) {
+  const { statement, metrics } = data;
+  if (!statement) return panel('مقایسه و زمینهٔ گزارش',
+    '<p class="muted">صورت مالی قابل محاسبه در دسترس نیست.</p>', { id: 'report-context' });
+  return panel('مقایسه و زمینهٔ گزارش',
+    row('درآمد عملیاتی', money(val(data, 'sales'))) +
+    row('رشد درآمد نسبت به دورهٔ مشابه', '<span class="' + tone(metrics.salesGrowth) + '">' + percent(metrics.salesGrowth) + '</span>') +
+    row('سود خالص', money(val(data, 'profit'))) +
+    row('رشد سود خالص نسبت به دورهٔ مشابه', '<span class="' + tone(metrics.profitGrowth) + '">' + percent(metrics.profitGrowth) + '</span>') +
+    '<p class="meta context-source">' + link(statement.url, 'گزارش کدال') + '</p>', { id: 'report-context' });
+}
+
 function renderSymbol(data) {
   saveWatch();
   const { company, quote, statement, recent, metrics } = data;
   const reportLink = statement ? link(statement.url, 'منبع و دورهٔ صورت مالی') : '';
-  const recentLink = recent ? link(recent.url, 'منبع گزارش ماهانه') : '';
   const costRatio = company.industry === 'بانک';
-  main.innerHTML = '<section class="hero"><div class="hero-top"><div><span class="tag">' + escape(company.industry) +
-    '</span><h1>' + escape(company.symbol) + '</h1><p>' + escape(company.name) +
-    '</p></div><div class="hero-aside"><div><div class="hero-price">' +
+  const priceToEarnings = numeric(metrics.pe) ? multiple(metrics.pe) :
+    numeric(metrics.earnings) && metrics.earnings <= 0 ? 'سود غیرمثبت' : EMPTY;
+  const scope = data.scope === 'group' ? 'تلفیقی' : 'شرکت اصلی';
+  const valuationSources = [reportLink, link(quote?.url, 'منبع قیمت بازار')].filter(Boolean).join(' · ');
+  const monthly = performance(data);
+  main.innerHTML = '<header class="symbol-bar"><nav class="symbol-tabs" aria-label="بخش‌های تحلیل نماد">' +
+    '<a href="#financial-overview" class="selected">بنیادی</a><a href="#financials">صورت‌های مالی</a>' +
+    '<a href="#sales">عملکرد ماهانه</a><a href="#valuation">ارزش‌گذاری</a><a href="#reports">گزارش‌ها</a></nav>' +
+    '<div class="symbol-meta"><div class="symbol-identity"><h1><bdi>' + escape(company.symbol) + '</bdi></h1><p>' +
+    escape(company.name) + '</p></div><div class="symbol-quote"><strong>' +
     (numeric(quote?.price) ? num(quote.price, false) + ' <small>ریال</small>' : (state.asof ? 'نمای تاریخی گزارش‌ها' : EMPTY)) +
-    '</div><p>' + (quote ? link(quote.url, 'قیمت پایانی ' + marketDate(quote.date)) : '') +
-    '</p></div><button class="button" data-watch="' + escape(company.symbol) + '" aria-pressed="' +
+    '</strong>' + (quote ? link(quote.url, 'قیمت پایانی ' + marketDate(quote.date)) : '') +
+    '</div><button class="button" data-watch="' + escape(company.symbol) + '" aria-pressed="' +
     Object.hasOwn(watch, company.symbol) + '">' + (Object.hasOwn(watch, company.symbol) ? 'حذف از واچ‌لیست' : 'افزودن به واچ‌لیست') +
-    '</button></div></div></section>' + reportControls(data) + coverage(data) + '<div class="grid metrics">' +
-    (recent && numeric(recent.sales) && !numeric(metrics.monthlyGrowth)
-      ? metric('فروش ماهانه', money(recent.sales), 'پایان دوره ' + persian(recent.period), recentLink)
-      : metric('رشد فروش ماهانه', percent(metrics.monthlyGrowth), 'نسبت به ماه مشابه سال قبل', recentLink, tone(metrics.monthlyGrowth))) +
-    metric(costRatio ? 'بازده حقوق مالکانه' : 'حاشیهٔ سود ناخالص',
-      ratioPercent(costRatio ? metrics.roeEnding : metrics.margin), costRatio ? 'سود ۱۲ ماهه به حقوق مالکانهٔ پایان دوره' : 'سود ناخالص به درآمد عملیاتی دوره', reportLink) +
-    metric(costRatio ? 'نسبت P/B' : 'تبدیل سود به نقد',
-      costRatio ? multiple(metrics.pb) : ratioPercent(metrics.cashConversion),
-      costRatio ? 'ارزش بازار به حقوق مالکانه' : 'نقد عملیاتی به سود خالص همان دوره', reportLink) +
-    metric('نسبت P/E', numeric(metrics.pe) ? multiple(metrics.pe) : numeric(metrics.earnings) && metrics.earnings <= 0 ? 'سود غیرمثبت' : EMPTY,
-      'ارزش بازار به سود ۱۲ ماههٔ ' + (data.scope === 'group' ? 'تلفیقی' : 'شرکت اصلی'), reportLink) + '</div>' +
-    '<div class="grid panels">' + performance(data) + changes(data) + accounts(data) + energyCosts(recent) + scenario(data) + dcf(data) + disclosures(data) + '</div>';
+    '</button></div></header><div class="analysis-workspace"><nav class="analysis-sidebar" aria-label="دسترسی سریع به بخش‌های بنیادی">' +
+    '<h2>بنیادی</h2><a class="selected" href="#financial-overview">خلاصهٔ شاخص‌ها</a>' +
+    '<a href="#metric-profit">عملکرد و سودآوری</a><a href="#metric-cash">جریان نقد</a><a href="#valuation">ارزش‌گذاری</a>' +
+    '<a href="#sales">فروش و درآمد</a><a href="#financials">صورت‌های مالی</a><a href="#reports">آرشیو گزارش‌ها</a></nav>' +
+    '<div class="analysis-content"><div class="report-toolbar">' + reportControls(data) +
+    '<p class="report-period meta">' + (statement ? 'دورهٔ گزارش · ' + num(statement.months) + ' ماهه تا ' +
+      date(statement.period) : 'صورت مالی قابل محاسبه در دسترس نیست.') + '</p></div>' +
+    '<section id="financial-overview" class="financial-overview" aria-label="خلاصهٔ شاخص‌های مالی"><table class="metrics"><tbody>' +
+    metric('سودآوری', costRatio ? 'بازده ۱۲ ماههٔ حقوق مالکانه' : 'حاشیهٔ سود ناخالص',
+      ratioPercent(costRatio ? metrics.roeEnding : metrics.margin),
+      costRatio ? 'سود ۱۲ ماهه نسبت به حقوق مالکانهٔ پایان دوره.' :
+        'سهمی از درآمد عملیاتی که پس از کسر بهای تمام‌شده باقی می‌ماند.', reportLink, 'profit') +
+    metric('جریان نقد', costRatio ? 'جریان نقد عملیاتی دوره' : 'تبدیل سود به نقد',
+      costRatio ? money(val(data, 'cfo')) : ratioPercent(metrics.cashConversion),
+      costRatio ? 'خالص ورود و خروج وجه نقد ناشی از فعالیت‌های عملیاتی بانک در این دوره.' :
+        'نقد حاصل از فعالیت‌های عملیاتی شرکت نسبت به سود خالص همان دوره.', reportLink, 'cash') +
+    metric('ارزش‌گذاری', costRatio ? 'نسبت ارزش بازار به حقوق مالکانه (P/B)' : 'نسبت قیمت به سود ۱۲ ماهه (P/E)',
+      costRatio ? multiple(metrics.pb) : priceToEarnings,
+      costRatio ? 'ارزش بازار شرکت چند برابر حقوق مالکانه است. نسبت قیمت به سود بانک ' + priceToEarnings + ' است.' :
+        'ارزش بازار شرکت چند برابر سود ۱۲ ماههٔ ' + scope + ' است.', valuationSources, 'valuation') +
+    '</tbody></table></section><div class="grid report-overview">' + monthly.overview + reportContext(data) +
+    '</div>' + coverage(data) + '<div class="grid panels">' + monthly.details + changes(data) + accounts(data) + energyCosts(recent) +
+    scenario(data) + dcf(data) + disclosures(data) + '</div></div></div>';
   renderChart(data.monthlyHistory);
 }
 
@@ -371,15 +414,15 @@ function showSymbolLoading() {
   const scope = state.report ? 'گزارش انتخاب‌شده از آرشیو' :
     state.scope === 'group' ? 'صورت مالی تلفیقی' : 'صورت مالی شرکت اصلی';
   main.innerHTML = '<section class="panel symbol-loading" aria-labelledby="loading-title">' +
-    '<header class="loading-header"><div><p>در حال آماده‌سازی تحلیل</p><h1 id="loading-title">' +
-    '<bdi>' + escape(state.symbol) + '</bdi></h1></div><p class="loading-time">زمان سپری‌شده <strong>۰ ثانیه</strong></p>' +
-    '<p class="loading-context">' + scope + ' · ' + (state.asof ? 'اطلاعیه‌ها تا ' + date(state.asof) : 'آخرین اطلاعیه‌ها') +
-    '</p></header><ul class="loading-steps" aria-live="polite">' +
+    '<header class="loading-header"><div><h1 id="loading-title"><bdi>' + escape(state.symbol) +
+    '</bdi></h1><p>در حال آماده‌سازی تحلیل</p><p class="loading-context">' + scope + ' · ' +
+    (state.asof ? 'اطلاعیه‌ها تا ' + date(state.asof) : 'آخرین اطلاعیه‌ها') +
+    '</p></div><p class="loading-time">زمان سپری‌شده <strong>۰ ثانیه</strong></p></header><ul class="loading-steps" aria-live="polite">' +
     '<li><strong>آرشیو گزارش‌ها</strong><span data-loading-archive>در حال بررسی اطلاعیه‌های کدال…</span></li>' +
     '<li><strong>قیمت و تعداد سهام</strong><span data-loading-market>' +
     (state.asof ? 'برای تحلیل تاریخی استفاده نمی‌شود.' : 'در حال بررسی دیتای بازار…') + '</span></li>' +
     '<li><strong>استخراج ارقام گزارش‌ها</strong><span data-loading-reports>در انتظار فهرست گزارش‌ها</span></li>' +
-    '</ul><progress class="loading-progress" aria-label="پیشرفت بررسی گزارش‌ها"></progress></section>';
+    '</ul><progress class="loading-progress" aria-label="پیشرفت بررسی گزارش‌ها" hidden></progress></section>';
 
   const card = main.querySelector('.symbol-loading');
   const archive = card.querySelector('[data-loading-archive]');
@@ -469,8 +512,8 @@ function comparisonForm(filters) {
     '</select></label><label class="control">نمادهای دلخواه<input name="symbols" maxlength="160" placeholder="فولاد، فخوز" value="' +
     escape(filters.symbols) + '"></label><label class="control">حداقل رشد فروش (٪)<input name="growth" type="number" step="any" value="' + escape(filters.growth) +
     '"></label><label class="control">حداقل حاشیهٔ ناخالص (٪)<input name="margin" type="number" step="any" value="' + escape(filters.margin) +
-    '"></label><label class="control">رشد مثبت نقد عملیاتی<input name="cash" type="checkbox"' +
-    (filters.cash ? ' checked' : '') + '></label><button class="button primary">مقایسه</button></form>';
+    '"></label><label class="control checkbox"><input name="cash" type="checkbox"' +
+    (filters.cash ? ' checked' : '') + '>رشد مثبت نقد عملیاتی</label><button class="button primary">مقایسه</button></form>';
 }
 
 async function compare(filters = state.filter ?? defaultCompare) {
@@ -606,7 +649,10 @@ main.addEventListener('click', event => {
       watch[symbol] = {};
       if (!state.asof) updateWatch(state.overview);
     }
-    renderSymbol(state.overview);
+    const saved = Object.hasOwn(watch, symbol);
+    saveWatch();
+    button.setAttribute('aria-pressed', saved);
+    button.textContent = saved ? 'حذف از واچ‌لیست' : 'افزودن به واچ‌لیست';
   }
   if (button.dataset.read && Object.hasOwn(watch, button.dataset.read)) {
     const entry = watch[button.dataset.read];

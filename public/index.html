@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="تحلیل فاندامنتال سهام با گزارش‌های کدال و دیتای بازار">
   <title>نمادنگار | تحلیل فاندامنتال سهام</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="masthead">
     <div class="shell header-layout">
-      <a class="brand" href="/" aria-label="نمادنگار، صفحهٔ اصلی"><span class="brand-icon" aria-hidden="true">▥</span><strong>نمادنگار</strong></a>
+      <a class="brand" href="/" aria-label="نمادنگار، صفحهٔ اصلی"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><strong>نمادنگار</strong></a>
       <nav class="navigation" aria-label="بخش‌های نمادنگار">
         <button data-view="symbol" aria-current="page">تحلیل نماد</button>
         <button data-view="compare">دیده‌بان بازار</button>
@@ -18,9 +18,9 @@
       </nav>
       <form class="search" id="search-form">
         <label class="sr-only" for="symbol-search">نام نماد بورسی</label>
-        <input id="symbol-search" name="symbol" list="symbols" placeholder="جست‌وجوی نماد" maxlength="32" required autocomplete="off">
+        <input id="symbol-search" type="search" name="symbol" list="symbols" placeholder="جست‌وجوی نماد" maxlength="32" required autocomplete="off">
         <datalist id="symbols"></datalist>
-        <button aria-label="جست‌وجو" title="جست‌وجو" type="submit">⌕</button>
+        <button aria-label="جست‌وجو" title="جست‌وجو" type="submit"></button>
       </form>
     </div>
   </header>
@@ -31,6 +31,6 @@
     <span>نمادنگار</span>
     <span>منابع دیتا <a href="https://www.codal.ir/" target="_blank" rel="noopener">کدال</a> و <a href="https://www.tsetmc.com/" target="_blank" rel="noopener">مدیریت فناوری بورس تهران</a></span>
   </footer>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

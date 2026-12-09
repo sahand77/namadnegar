@@ -7,6 +7,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']],
+  ['/fonts/vazirmatn.woff2', ['fonts/vazirmatn.woff2', 'font/woff2']],
 ]);
 function json(response, status, body) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -20,7 +21,8 @@ const server = createServer(async (request, response) => {
   if (asset) {
     try {
       const body = await readFile(new URL('./public/' + asset[0], import.meta.url));
-      response.writeHead(200, { 'Content-Type': asset[1] + '; charset=utf-8' });
+      const contentType = asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1];
+      response.writeHead(200, { 'Content-Type': contentType });
       return response.end(body);
     } catch {
       return json(response, 500, { error: 'فایل رابط در دسترس نیست.' });
