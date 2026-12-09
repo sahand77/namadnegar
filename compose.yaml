@@ -1,0 +1,11 @@
+name: namadnegar
+
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4173:4173"
+    volumes:
+      - ./.data/cache:/app/.data/cache

@@ -159,11 +159,6 @@ details { margin-top: .4rem; }
 details > summary { cursor: pointer; color: var(--accent); font-weight: 680; min-height: 38px; padding: .42rem .55rem; background: var(--subtle); border-radius: 6px; }
 details > summary:hover { background: var(--selection); }
 details[open] > summary { margin-bottom: .4rem; }
-.scenario-form { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin-block: 13px; }
-.scenario-form input { width: 100%; }
-.scenario-result, form + div > .status { margin-block: .7rem 0; }
-.scenario-result { color: var(--ink); background: var(--tint); padding: .7rem .85rem; border-radius: 7px; }
-.scenario-result strong { display: block; font-size: 1.25rem; }
 .site-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding-block: 22px; color: var(--muted); font-size: .83rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 1100px) {

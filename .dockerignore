@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!package.json
+!*.mjs
+!report-index.json
+!public/
+!public/**

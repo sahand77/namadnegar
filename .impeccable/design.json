@@ -303,14 +303,14 @@
       "kind": "card",
       "refersTo": "report-panel",
       "description": "عنوان رنگ‌ملایم و سطرهای مقایسه با مقدار هم‌تراز.",
-      "html": "<div class=\"ds\" dir=\"rtl\"><section class='ds-panel'><h3>مقایسه و زمینهٔ گزارش</h3><p><span>درآمد عملیاتی</span><strong>۲۵۰٫۹ همت</strong></p><p><span>رشد درآمد نسبت به دورهٔ مشابه</span><strong class='ds-up'>۵۶٪</strong></p></section></div>",
+      "html": "<div class=\"ds\" dir=\"rtl\"><section class='ds-panel'><h3>عملکرد ماهانهٔ بانک</h3><p><span>درآمد تسهیلات اعطایی</span><strong>۳۴٫۹ همت</strong></p><p><span>هزینهٔ سود سپرده‌ها</span><strong>۲۱٫۴ همت</strong></p></section></div>",
       "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-panel{background:var(--paper,#fff);border:1px solid var(--line,#d6dfeb);border-radius:9px;padding:16px}.ds-panel h3{font-size:1.07rem;margin:-16px -16px 12px;padding:.56rem 16px;border-radius:8px 8px 0 0;background:var(--tint,#eaf0f8);border-bottom:1px solid var(--line,#d6dfeb)}.ds-panel p{display:flex;justify-content:space-between;gap:.75rem;margin:0;padding-block:.48rem;font-size:.88rem;border-bottom:1px solid var(--line,#d6dfeb)}.ds-panel strong{white-space:nowrap;font-variant-numeric:tabular-nums}.ds-up{color:var(--up,#086347)}"
     },
     {
       "name": "ردیف شاخص مالی",
       "kind": "custom",
       "refersTo": "metric-value",
-      "description": "نام موضوع، عدد و تعریف قابل باز شدن در یک سطر.",
+      "description": "نام موضوع، عدد و تعریف قابل باز شدن در یک سطر. پیوند ارزش‌گذاری در دسترسی سریع به ردیف نسبت ارزش‌گذاری می‌رسد.",
       "html": "<div class=\"ds\" dir=\"rtl\"><table class='ds-metrics'><tbody><tr><th scope='row'>سودآوری</th><td>۲۹٫۹٪</td><td><details><summary>حاشیهٔ سود ناخالص</summary><p>سهم درآمد عملیاتی پس از کسر بهای تمام‌شده.</p></details></td></tr></tbody></table></div>",
       "css": ".ds{font:15px/1.6 Vazirmatn,Tahoma,sans-serif;color:var(--ink,#101b32)} .ds :focus-visible{outline:2px solid var(--accent,#0858c7);outline-offset:3px} .ds-metrics{border:1px solid var(--line,#d6dfeb);border-spacing:0;border-radius:9px;overflow:clip;table-layout:fixed;width:100%;text-align:start;font-variant-numeric:tabular-nums}.ds-metrics th,.ds-metrics td{padding:.72rem .8rem;text-align:start;overflow-wrap:anywhere}.ds-metrics th{width:25%;background:var(--tint,#eaf0f8);font-size:.98rem;font-weight:750}.ds-metrics td:nth-child(2){width:25%;font-size:1.42rem;font-weight:780;border-inline:1px solid var(--line,#d6dfeb)}.ds-metrics td:last-child{background:var(--subtle,#f5f8fc);font-size:.89rem}.ds-metrics summary{cursor:pointer}.ds-metrics summary:hover{color:var(--accent,#0858c7)}.ds-metrics p{font-size:.82rem;color:var(--muted,#516079)}"
     }

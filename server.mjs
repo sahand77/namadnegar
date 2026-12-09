@@ -66,6 +66,6 @@ const server = createServer(async (request, response) => {
   response.end();
 });
 
-server.listen(Number(process.env.PORT ?? 4173), '127.0.0.1', () => {
+server.listen(Number(process.env.PORT ?? 4173), process.env.HOST ?? '127.0.0.1', () => {
   console.log('Namadnegar • http://127.0.0.1:' + server.address().port);
 });

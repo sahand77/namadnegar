@@ -35,6 +35,7 @@ function tables(html) {
 }
 
 const datePattern = /\b1\d{3}\/\d{2}\/\d{2}\b/;
+const monthlyPeriod = /دوره (?:یک|1)\s*ماهه منتهی/;
 export function reportMeta(letter) {
   const title = normalize(letter.Title);
   const period = title.match(datePattern)?.[0] ?? null;
@@ -83,7 +84,26 @@ export function monthly(html) {
       if (!name || !unit || /^(جمع|تخفیفات)/.test(name)) continue;
       products.push({ name, unit, market, sales, volume: number(row[first + 1]), rate: number(row[first + 2]) });
     }
-    if (products.length) return { sales: total, products, energy: energyRows(sheets) };
+    if (products.length) {
+      const materials = materialRows(sheets);
+      return { sales: total, products, energy: energyRows(sheets), ...(materials && { materials }) };
+    }
+  }
+  return null;
+}
+
+function materialRows(sheets) {
+  for (const [header, labels, ...rows] of sheets) {
+    if (header?.[0] !== 'شرح' || header[1] !== 'واحد') continue;
+    const index = header.findIndex(cell => cell.startsWith('خرید ') && monthlyPeriod.test(cell));
+    const labelIndex = labels?.[0] === 'مقدار' ? index - 2 : index;
+    if (index < 0 || labels?.[labelIndex] !== 'مقدار' || !/مبلغ\s*\(\s*میلیون ریال/.test(labels[labelIndex + 2])) continue;
+    const items = rows.flatMap(row => {
+      const [name, unit] = row;
+      const amount = number(row[index + 2]);
+      return name && unit && amount !== null ? [{ name, unit, quantity: number(row[index]), rate: number(row[index + 1]), amount }] : [];
+    });
+    return { items, total: number(rows.find(row => row[0] === 'جمع کل')?.[index + 2]) };
   }
   return null;
 }
@@ -124,13 +144,18 @@ const patterns = {
   cfo: /^جریان خالص .*نقد حاصل از فعالیت\s*های عملیاتی$/,
   capex: /^پرداخت\s*های نقدی برای (?:خرید|تحصیل) دارایی\s*های ثابت مشهود$/,
   intangible: /^پرداخت\s*های نقدی برای (?:خرید|تحصیل) دارایی\s*های نامشهود$/,
-  bankIncome: /^درآمد(?:های)? سود تسهیلات و سپرده\s*گذاری(?: و اوراق بدهی)?$/,
+  bankIncome: /^(?:درآمد تسهیلات اعطایی|درآمد(?:های)? سود تسهیلات و سپرده\s*گذاری(?: و اوراق بدهی)?)$/,
   bankExpense: /^هزینه سود سپرده\s*ها$/,
+  bankFees: /^درآمد کارمزد$/,
+  bankFeeExpense: /^هزینه کارمزد$/,
+  bankProvision: /^هزینه مطالبات مشکوک الوصول$/,
+  bankDeposits: /^سپرده\s*های مشتریان$/,
+  liabilities: /^جمع بدهی\s*ها$/,
   dividends: /^درآمد سود سهام$/,
 };
 const groups = {
-  income: ['sales', 'gross', 'operating', 'profit', 'ownerProfit', 'finance', 'other', 'bankIncome', 'bankExpense', 'dividends'],
-  balance: ['cash', 'debtShort', 'debtLong', 'equity', 'ownerEquity', 'assets', 'currentAssets', 'currentLiabilities', 'receivables'],
+  income: ['sales', 'gross', 'operating', 'profit', 'ownerProfit', 'finance', 'other', 'bankIncome', 'bankExpense', 'bankFees', 'bankFeeExpense', 'bankProvision', 'dividends'],
+  balance: ['cash', 'debtShort', 'debtLong', 'equity', 'ownerEquity', 'assets', 'currentAssets', 'currentLiabilities', 'receivables', 'bankDeposits', 'liabilities'],
   cash: ['cfo', 'capex', 'intangible'],
 };
 
@@ -155,6 +180,8 @@ export function financial(html, meta) {
     const dateRow = header[1]?.match(datePattern) ? header :
       header[0] === 'شرح' && rows[1]?.[0]?.match(datePattern) ? ['', ...rows[1]] : null;
     if (dateRow?.[1]?.match(datePattern)?.[0] !== meta.period) continue;
+    const adequacy = number(rows.find(row => row[0] === 'نسبت کفایت سرمایه')?.[1]);
+    if (adequacy !== null) industry.capitalAdequacy = adequacy / 100;
     const matches = rows.map(row => [Object.keys(patterns).find(key => patterns[key].test(row[0])), row]);
     const keys = new Set(matches.filter(([key, row]) => key && number(row[1]) !== null).map(([key]) => key));
     const group = keys.has('cfo') ? 'cash' : keys.has('cash') || keys.has('currentAssets') ? 'balance' :
@@ -186,17 +213,105 @@ export function holdings(html) {
   for (const rows of tables(html)) {
     const header = rows[0] ?? [];
     const end = header.findIndex(cell => cell === 'انتهای دوره');
+    const month = header.findIndex(cell => monthlyPeriod.test(cell));
+    if (header[0] === 'شرح' && month > 0) {
+      const dividends = rows.find(row => patterns.dividends.test(row[0]));
+      if (dividends) {
+        portfolio.dividends = number(dividends[month]);
+        portfolio.investmentIncome = number(rows.find(row => row[0] === 'جمع')?.[month]);
+      }
+    }
     const total = rows.find(row => row[0] === 'جمع' && row.length > 5);
     if (header[0] !== 'نام شرکت' || end < 0 || !total || !rows[1]) continue;
     const labels = rows[1].filter(Boolean);
     if (labels.includes('ارزش بازار') && labels.includes('درصد مالکیت')) {
       portfolio.listedCost = number(total[end + 1]);
       portfolio.listedMarket = number(total[end + 2]);
+      portfolio.positions = rows.slice(2).flatMap(row => {
+        const [name] = row;
+        const marketValue = number(row[end + 2]);
+        return name && !/^جمع/.test(name) && marketValue > 0 ?
+          [{ name, ownership: number(row[end]), marketValue }] : [];
+      }).sort((a, b) => b.marketValue - a.marketValue);
     } else if (labels.includes('درصد مالکیت') && labels.includes('بهای تمام شده') && portfolio.unlistedCost == null) {
       portfolio.unlistedCost = number(total[end + 1]);
     }
   }
-  return Object.values(portfolio).some(value => value !== null) ? { portfolio, sales: null, products: [] } : null;
+  return Object.values(portfolio).some(Number.isFinite) ? { portfolio, sales: null, products: [] } : null;
+}
+
+function pdfLines(text) {
+  return text.normalize('NFKC').replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/ھ/g, 'ه').replace(/٬/g, ',').replace(/٫/g, '.').split(/\r?\n/).map(normalize).filter(Boolean);
+}
+
+export function listedHoldingsPdf(text, period) {
+  const lines = pdfLines(text);
+  if (!lines.slice(0, 18).some(line => line.includes(period))) return null;
+  const start = lines.indexOf('صورت وضعیت پرتفوی سهام قابل معامله در بازار سرمایه');
+  const end = lines.indexOf('صورت وضعیت پرتفوی سهام سایر شرکتها', start + 1);
+  if (start < 0 || end < 0) return null;
+  const rows = lines.slice(start + 1, end);
+  if (!rows.slice(0, 5).some(line => /سرمایه\s*\)?میلیون/.test(line))) return null;
+  const total = rows.find(line => / جمع$/.test(line) && /^\d/.test(line));
+  if (!total) return null;
+  const [surplus, listedMarket, listedCost] = total.split(/\s+/, 3).map(number);
+  if (!(listedMarket > 0) || listedCost === null || surplus === null ||
+      listedCost < 0 || Math.abs(listedMarket - listedCost - surplus) > 1) return null;
+  const positions = rows.flatMap(line => {
+    const row = line.match(/^([^\p{Script=Arabic}]+)([\p{Script=Arabic}].*)$/u);
+    if (!row || row[2].startsWith('جمع')) return [];
+    const values = (row[1].match(/(?:\)\(|\()?-?\d[\d,.٬٫]*\)?/g) ?? []).map(token =>
+      number(token.replace(/^\)\((.+)$/, '($1)')));
+    const marketValue = values[3];
+    const ownership = values[5];
+    return values.length === 14 && marketValue > 0 && ownership >= 0 && ownership <= 100 ?
+      [{ name: row[2], ownership, marketValue }] : [];
+  }).sort((a, b) => b.marketValue - a.marketValue);
+  const sum = positions.reduce((acc, item) => acc + item.marketValue, 0);
+  return { listedMarket, listedCost, positions: Math.abs(sum - listedMarket) <= positions.length ? positions : [] };
+}
+
+export function bankMonthly(text, period) {
+  const lines = pdfLines(text);
+  if (!lines.some(line => line.includes('گزارش فعالیت ماهانه') && line.includes(period))) return null;
+  const earnings = lines.indexOf('درآمدهای عملیاتی محقق شده');
+  const loans = lines.indexOf('وضعیت تسهیلات اعطایی', earnings + 1);
+  const charges = lines.indexOf('هزینه های مرتبط با عملیات');
+  const deposits = lines.indexOf('وضعیت سپرده ها', charges + 1);
+  if (earnings < 0 || loans < 0 || charges < 0 || deposits < 0) return null;
+  function section(start, end) {
+    const rows = new Map();
+    const range = lines.slice(start + 1, end);
+    for (const [index, line] of range.entries()) {
+      const row = line.match(/^((?:\(?-?[\d,٬]+\)?\s+){5})([^\d].+)$/);
+      if (!row) continue;
+      const [total, month, adjusted, correction, old] = row[1].trim().split(/\s+/).map(number);
+      if ([total, month, adjusted, correction, old].some(value => value === null) ||
+          total !== adjusted + month || adjusted !== old + correction) continue;
+      const parts = [row[2]];
+      for (const next of range.slice(index + 1, index + 3)) {
+        if (!/^[\p{Script=Arabic} ]{1,24}$/u.test(next)) break;
+        parts.push(next);
+      }
+      const label = parts.join(' ');
+      rows.set(label.replace(/درامد/g, 'درآمد'), month);
+    }
+    return rows;
+  }
+  const income = section(earnings, loans);
+  const expenses = section(charges, deposits);
+  const find = (rows, pattern) => [...rows].find(([label]) => pattern.test(label))?.[1] ?? null;
+  const banking = {
+    loanIncome: find(income, /^درآمد تسهیلات اعطایی$/),
+    depositExpense: find(expenses, /^هزینه سود سپرده ها$/),
+    feeIncome: find(income, /^درآمد کارمزد$/),
+    feeExpense: find(expenses, /^هزینه کارمزد$/),
+    depositIncome: find(income, /^درآمد سپرده گذاری$/),
+    bondIncome: find(income, /^درآمد اوراق بدهی$/),
+  };
+  return banking.loanIncome !== null && banking.depositExpense !== null ?
+    { banking, sales: null, products: [] } : null;
 }
 
 export function growth(current, prior) {

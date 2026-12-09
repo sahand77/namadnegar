@@ -29,7 +29,6 @@ const link = (url, label) => url ? '<a href="' + escape(url) + '" rel="noopener"
 const persian = input => String(input ?? '').replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[digit]);
 const date = input => '<bdi>' + escape(persian(input) || EMPTY) + '</bdi>';
 const watchAlertThreshold = 10;
-const unitMoney = (input, unit = 'ریال') => numeric(input) ? num(input, false) + ' ' + unit : EMPTY;
 const marketDate = input => {
   if (!input) return EMPTY;
   const parsed = new Date(input + 'T12:00:00Z');
@@ -93,10 +92,20 @@ function coverage(data) {
   if (data.coverage.stale) issues.push('بخشی از دیتا از آخرین دریافت ذخیره‌شده نمایش داده می‌شود.');
   if (!data.coverage.source) issues.push('اتصال به گزارش‌های کدال برقرار نشد.');
   if (!data.coverage.market && !state.asof) issues.push('دیتای قیمت و تعداد سهام در دسترس نیست.');
-  if (data.coverage.indexed) issues.push('بخشی از لینک‌های گزارش از فهرست ارزنما بازیابی شده‌اند. ارقام از فایل‌های اصلی کدال خوانده می‌شوند.');
+  if (data.coverage.indexed || data.coverage.channel || data.coverage.news) {
+    const sources = [data.coverage.indexed && 'ارزنما', data.coverage.channel && 'کدال۳۶۰',
+      data.coverage.news && 'شاخص‌بان'].filter(Boolean);
+    issues.push('بخشی از لینک‌های گزارش از ' + sources.join(' و ') + ' بازیابی شده‌اند. ارقام از فایل‌های اصلی کدال خوانده می‌شوند.');
+  }
   if (data.coverage.saved) issues.push('فهرست زندهٔ کدال در دسترس نبود. تحلیل بر اساس گزارش‌های کدال با لینک ذخیره‌شده نمایش داده می‌شود.');
   if (data.coverage.incomplete) issues.push('بخشی از فهرست گزارش‌ها از کدال دریافت نشد.');
   if (data.coverage.unreadable) issues.push(num(data.coverage.unreadable) + ' گزارش عددی قابل استخراج نداشت.');
+  if (data.coverage.latestMonth && data.recent?.period !== data.coverage.latestMonth) {
+    issues.push('جدول گزارش ماهانهٔ ' + persian(data.coverage.latestMonth) + ' قابل استخراج نبود.');
+  }
+  if (!state.report && data.statement && data.statement.period !== data.coverage.latestStatement) {
+    issues.push('آخرین صورت مالی قابل خواندن نمایش داده شده است.');
+  }
   return issues.length ? message(issues.join(' '), 'coverage') : '';
 }
 
@@ -161,16 +170,56 @@ function reportControls(data) {
 }
 
 function performance(data) {
-  const { recent, comparable, monthlyHistory, metrics } = data;
+  const { recent, comparable, monthlyHistory, metrics, company, portfolioReport } = data;
   if (recent?.portfolio) {
     const portfolio = recent.portfolio;
+    const positions = portfolioReport?.portfolio.positions ?? [];
+    const rows = monthlyHistory.filter(report => report.portfolio).map(report => [date(report.period),
+      money(report.portfolio.dividends), money(report.portfolio.investmentIncome),
+      money(report.portfolio.listedMarket > 0 ? report.portfolio.listedMarket : null), link(report.pdfSource ?? report.url, 'کدال')]);
     return { overview: panel('پرتفوی سرمایه‌گذاری', row('ارزش بازار سرمایه‌گذاری‌های بورسی طبق گزارش', money(portfolio.listedMarket)) +
       row('بهای تمام‌شدهٔ سرمایه‌گذاری‌های بورسی', money(portfolio.listedCost)) +
-      row('بهای تمام‌شدهٔ سرمایه‌گذاری‌های غیربورسی', money(portfolio.unlistedCost)),
-    { id: 'sales', aside: link(recent.url, 'گزارش ' + persian(recent.period)) }), details: '' };
+      row('بهای تمام‌شدهٔ سرمایه‌گذاری‌های غیربورسی', money(portfolio.unlistedCost)) +
+      row('درآمد سود سهام شناسایی‌شده در ماه', money(portfolio.dividends)) +
+      row('جمع درآمد سرمایه‌گذاری گزارش‌شده در ماه', money(portfolio.investmentIncome)),
+    { id: 'sales', aside: link(recent.pdfSource ?? recent.url, 'گزارش ' + persian(recent.period)) }),
+    details: panel('ترکیب و روند پرتفوی',
+      (positions.length ? row('سهم بزرگ‌ترین موقعیت از ارزش پرتفوی بورسی', ratioPercent(metrics.portfolioShare)) +
+        '<p class="meta">ترکیب گزارش‌شده در پایان ' + date(portfolioReport.period) + ' · ' +
+        link(portfolioReport.pdfSource ?? portfolioReport.url, 'گزارش مبنا') + '</p>' +
+        '<details><summary>بزرگ‌ترین موقعیت‌های بورسی</summary>' + table(['شرکت', 'درصد مالکیت', 'ارزش بازار موقعیت'],
+          positions.slice(0, 5).map(item => [escape(item.name), percent(item.ownership), money(item.marketValue)])) + '</details>' :
+        '<p class="muted">ارزش بازار مثبت از جدول موقعیت‌های بورسی این ماه استخراج نشد. ترکیب پرتفوی را در گزارش کدال بررسی کن.</p>') +
+      '<details><summary>روند ماهانهٔ سرمایه‌گذاری</summary>' + table(['پایان دوره', 'درآمد سود سهام', 'جمع درآمد سرمایه‌گذاری',
+        'ارزش بازار پرتفوی بورسی گزارش‌شده', 'منبع'], rows) + '</details>',
+      { aside: link(recent.url, 'منبع ترکیب پرتفوی') }) };
+  }
+  if (company.industry === 'بانک') {
+    const month = recent?.banking;
+    const report = data.reports.find(item => item.kind === 'monthly');
+    const monthlyRows = data.monthlyHistory.filter(item => item.banking).map(item => [
+      date(item.period), money(item.banking.loanIncome), money(item.banking.depositExpense),
+      money(item.banking.loanIncome - Math.abs(item.banking.depositExpense)), link(item.pdfSource, 'کدال'),
+    ]);
+    if (month) return { overview: panel('عملکرد ماهانهٔ بانک',
+      row('درآمد تسهیلات اعطایی', money(month.loanIncome)) +
+      row('هزینهٔ سود سپرده‌ها', money(month.depositExpense)) +
+      row('درآمد تسهیلات پس از کسر سود سپرده‌ها', money(month.loanIncome - Math.abs(month.depositExpense))) +
+      row('خالص کارمزد', money(numeric(month.feeIncome) && numeric(month.feeExpense) ?
+        month.feeIncome - Math.abs(month.feeExpense) : null)),
+      { id: 'sales', aside: link(recent.pdfSource, 'گزارش ' + persian(recent.period)) }),
+    details: panel('روند ماهانهٔ درآمد و هزینهٔ سود',
+      '<details><summary>مقایسهٔ ماه‌های گزارش‌شده</summary>' + table(['پایان دوره', 'درآمد تسهیلات',
+        'هزینهٔ سود سپرده‌ها', 'درآمد تسهیلات پس از کسر سود سپرده‌ها', 'منبع'], monthlyRows) + '</details>') };
+    return { overview: panel('عملکرد بانکی',
+      row('خالص درآمد عملیاتی پس از هزینهٔ سود سپرده‌ها', money(metrics.bankInterest)) +
+      row('خالص کارمزد صورت مالی', money(metrics.netFees)) +
+      row('ماندهٔ سپرده‌های مشتریان در پایان دوره', money(val(data, 'bankDeposits'))) +
+      (report ? '<p class="meta">' + link(report.url, 'گزارش فعالیت ماهانهٔ ' + persian(report.period)) + '</p>' : ''),
+      { id: 'sales', aside: link(data.statement?.url, 'صورت مالی مبنا') }), details: '' };
   }
   if (!recent) return { overview: panel('عملکرد ماهانه',
-    '<p class="muted">جدول استاندارد مقدار و نرخ فروش برای آخرین گزارش این نماد استخراج نشد. اطلاعیه‌های ناشر در پایین صفحه در دسترس‌اند.</p>',
+      '<p class="muted">جدول مقدار و نرخ فروش از گزارش‌های در دسترس استخراج نشد. اطلاعیه‌های ناشر در آرشیو پایین صفحه باز می‌شوند.</p>',
     { id: 'sales' }), details: '' };
   const prior = new Map((comparable?.products || []).map(item => [key(item), item]));
   const products = recent.products.toSorted((a, b) => b.sales - a.sales);
@@ -207,7 +256,7 @@ function changes(data) {
     facts.push('فروش ماهانه نسبت به ماه مشابه سال قبل <strong class="' + tone(metrics.monthlyGrowth) + '">' +
       percent(metrics.monthlyGrowth) + '</strong> تغییر کرده است.');
     const largest = recent.products.toSorted((a, b) => b.sales - a.sales)[0];
-    const prior = comparable.products.find(item => key(item) === key(largest));
+    const prior = largest && comparable.products.find(item => key(item) === key(largest));
     if (prior) {
       const volume = relative(largest.volume, prior.volume);
       const rate = relative(largest.rate, prior.rate);
@@ -233,9 +282,31 @@ function changes(data) {
         ' بوده است. تفاوت سایر ردیف‌ها و تعدیلات ' + money(residual) + ' بوده است.');
     }
   }
-  if (numeric(metrics.salesGrowth)) facts.push('در صورت مالی، درآمد عملیاتی نسبت به دورهٔ مشابه ' + percent(metrics.salesGrowth) + ' تغییر کرده است.');
-  if (numeric(metrics.profitGrowth)) facts.push('تغییر سود خالص در همان مقایسه ' + percent(metrics.profitGrowth) + ' بوده است.');
+  for (const [field, label, growth] of [['sales', 'درآمد عملیاتی', metrics.salesGrowth], ['profit', 'سود خالص', metrics.profitGrowth]]) {
+    const current = val(data, field);
+    const prior = val(data, field, 'prior');
+    if (numeric(current) && numeric(prior)) facts.push(label + ' در صورت مالی از ' + money(prior) +
+      ' در دورهٔ مشابه به ' + money(current) + ' رسیده است.' +
+      (numeric(growth) ? ' تغییر ' + percent(growth) + ' است.' : ' تغییر مبلغ ' + money(current - prior) + ' است.'));
+  }
   if (numeric(metrics.cashConversion)) facts.push('جریان نقد عملیاتی این دوره معادل ' + ratioPercent(metrics.cashConversion) + ' سود خالص همان دوره بوده است.');
+  if (numeric(metrics.margin) && numeric(metrics.priorMargin)) {
+    facts.push('حاشیهٔ سود ناخالص از ' + ratioPercent(metrics.priorMargin) + ' به ' + ratioPercent(metrics.margin) +
+      ' رسیده است. تغییر حاشیه ' + num((metrics.margin - metrics.priorMargin) * 100) + ' واحد درصد است.');
+  }
+  if (numeric(metrics.bankInterest) && numeric(metrics.bankPriorInterest)) {
+    facts.push('خالص درآمد عملیاتی پس از هزینهٔ سود سپرده‌ها از ' + money(metrics.bankPriorInterest) + ' در دورهٔ مشابه به ' +
+      money(metrics.bankInterest) + ' رسیده است.');
+  }
+  if (numeric(metrics.portfolioShare)) {
+    facts.push('در پرتفوی ' + date(data.portfolioReport.period) + '، بزرگ‌ترین موقعیت بورسی «' +
+      escape(data.portfolioReport.portfolio.positions[0].name) + '» بوده و ' + ratioPercent(metrics.portfolioShare) +
+      ' از ارزش پرتفوی بورسی گزارش‌شده را تشکیل داده است.');
+  }
+  if (numeric(recent?.materials?.total) && numeric(recent.sales) && data.company.industry === 'پالایشگاه') {
+    facts.push('مبلغ خرید مواد اولیه در ماه ' + money(recent.materials.total) + ' و مبلغ فروش ' + money(recent.sales) +
+      ' بوده است. حاشیهٔ سود را با بهای تمام‌شده در صورت مالی دوره بررسی کن.');
+  }
   return panel('چه چیزی تغییر کرده؟', facts.length ? '<ul class="facts">' + facts.map(text => '<li>' + text + '</li>').join('') +
     '</ul>' + ((statement || recent) ? '<p class="meta">' + [
       link(statement?.url, 'صورت مالی'), link(recent?.url, 'گزارش ماه جاری'), link(comparable?.url, 'گزارش ماه مشابه'),
@@ -247,14 +318,25 @@ function accounts(data) {
   const { statement, metrics, financialHistory, company } = data;
   if (!statement) return panel('صورت‌های مالی', '<p class="muted">برای این انتخاب، صورت مالی قابل محاسبه در آرشیو دریافت‌شده پیدا نشد.</p>', { id: 'financials', wide: true });
   const bank = company.industry === 'بانک';
+  const holding = company.industry === 'هلدینگ';
   const source = link(statement.url, 'مشاهدهٔ صورت مالی');
   const summary = bank
     ? [row('بازده ۱۲ ماهه بر حقوق مالکانهٔ پایان دوره', ratioPercent(metrics.roeEnding)),
       row('سهم مطالبات غیرجاری از ماندهٔ تسهیلات', ratioPercent(statement.industry?.npl)),
+      row('نسبت کفایت سرمایهٔ گزارش‌شده', ratioPercent(statement.industry?.capitalAdequacy)),
       row('ماندهٔ تسهیلات طبق گزارش تفسیری', money(statement.industry?.loans)),
-      row('درآمد سود تسهیلات و سپرده‌گذاری', money(val(data, 'bankIncome'))),
+      row('ماندهٔ سپرده‌های مشتریان', money(val(data, 'bankDeposits'))),
+      row('خالص کارمزد', money(metrics.netFees)),
+      row('درآمد تسهیلات گزارش‌شده', money(val(data, 'bankIncome'))),
+      row('هزینهٔ مطالبات مشکوک‌الوصول', money(val(data, 'bankProvision'))),
       row('هزینهٔ سود سپرده‌ها', money(val(data, 'bankExpense')))]
-    : [row('حاشیهٔ سود عملیاتی', ratioPercent(metrics.operatingMargin)),
+    : holding ? [
+      row('درآمد سود سهام شناسایی‌شده در صورت مالی', money(val(data, 'dividends'))),
+      row('جریان نقد عملیاتی دوره', money(val(data, 'cfo'))),
+      row('حقوق مالکانهٔ مبنای ارزش‌گذاری', money(metrics.equity)),
+      row('جمع بدهی‌ها در پایان دوره', money(val(data, 'liabilities'))),
+      row('خالص تسهیلات مالی، پس از کسر موجودی نقد', money(metrics.netDebt)),
+    ] : [row('حاشیهٔ سود عملیاتی', ratioPercent(metrics.operatingMargin)),
       row('جریان نقد آزاد، پس از مخارج دارایی ثابت و نامشهودِ افشاشده', money(metrics.fcf)),
       row('خالص تسهیلات مالی، پس از کسر موجودی نقد', money(metrics.netDebt)),
       row('پوشش هزینهٔ مالی با سود عملیاتی', multiple(metrics.coverage)),
@@ -272,11 +354,17 @@ function accounts(data) {
 }
 
 function energyCosts(recent) {
-  if (!recent?.energy?.length) return '';
-  return panel('انرژی و خوراک', table(['قلم', 'مصرف گزارش‌شده', 'نرخ واحد (ریال)', 'مبلغ'], recent.energy.map(item => [
+  if (!recent?.energy?.length && !recent?.materials?.items.length) return '';
+  const energy = recent.energy ?? [];
+  const materials = recent.materials;
+  const purchase = materials?.items.length ? '<details><summary>خرید مواد اولیه در ماه</summary>' +
+    row('جمع خرید مواد اولیه', money(materials.total)) + table(['قلم', 'مقدار خرید', 'نرخ واحد (ریال)', 'مبلغ'], materials.items.map(item => [
+      escape(item.name), num(item.quantity) + ' ' + escape(item.unit), num(item.rate, false), money(item.amount),
+    ])) + '</details>' : '';
+  return panel('انرژی و خوراک', (energy.length ? table(['قلم', 'مصرف گزارش‌شده', 'نرخ واحد (ریال)', 'مبلغ'], energy.map(item => [
     escape(item.name) + '<span class="market">' + escape(item.category) + '</span>',
     num(item.quantity) + ' ' + escape(item.unit), num(item.rate, false), money(item.amount),
-  ])), { wide: true, aside: link(recent.url, 'جدول مصرف در کدال') });
+  ])) : '') + purchase, { wide: true, aside: link(recent.url, 'گزارش ماهانهٔ ' + persian(recent.period)) });
 }
 
 function disclosures(data) {
@@ -288,69 +376,6 @@ function disclosures(data) {
   return panel('آرشیو گزارش‌ها و اصلاحیه‌ها', entries.length ? '<details><summary>نمایش ' + num(entries.length) +
     ' اطلاعیه</summary>' + table(['اطلاعیهٔ کدال', 'زمان انتشار', 'تحلیل'], entries) + '</details>' :
     '<p class="muted">اطلاعیه‌ای برای این انتخاب دریافت نشد.</p>', { id: 'reports', wide: true });
-}
-
-function input(name, title, initial = '', attributes = '') {
-  return '<label class="control">' + title + '<input type="number" step="any" name="' + name + '" value="' +
-    (numeric(initial) ? initial : '') + '" ' + attributes + ' required></label>';
-}
-
-function scenario(data) {
-  const { company, quote, metrics } = data;
-  const bank = company.industry === 'بانک';
-  const holding = company.industry === 'هلدینگ';
-  const field = (key, measure) => val(data, key, measure);
-  const ttmSales = field('sales', 'ttm');
-  const ttmOp = field('operating', 'ttm');
-  const ttmProfit = metrics.earnings;
-  const shares = quote?.shares;
-  const inputs = [
-    input('shares', 'تعداد سهام (میلیارد)', shares > 0 ? shares / 1e9 : '', 'min="0.000001"'),
-  ];
-  let blurb;
-  if (holding) {
-    blurb = 'دارایی‌ها را به ارزش برآوردی وارد کن. بازه از ارزش خالص دارایی پس از کسر بدهی و اعمال دو درصد از NAV به دست می‌آید.';
-    inputs.push(input('assets', 'ارزش روز مجموع دارایی‌ها (همت)', '', 'min="0"'), input('liabilities', 'مجموع بدهی‌ها (همت)', '', 'min="0"'));
-    inputs.push(input('low', 'کف درصد قیمت به NAV', 70, 'min="0"'), input('high', 'سقف درصد قیمت به NAV', 100, 'min="0"'));
-  } else if (bank) {
-    blurb = 'ارزش دفتری تعدیل‌شده را برای سناریو وارد کن. بازه بر پایهٔ دو ضریب P/B محاسبه می‌شود.';
-    inputs.push(input('equity', 'حقوق مالکانهٔ تعدیل‌شده (همت)', numeric(metrics.equity) ? metrics.equity / 1e7 : '', 'min="0"'));
-    inputs.push(input('low', 'کف ضریب P/B', '', 'min="0"'), input('high', 'سقف ضریب P/B', '', 'min="0"'));
-  } else {
-    blurb = 'اثر تغییر نرخ، مقدار و هزینه را روی سود سالانه برآورد کن. پیش‌فرض‌های صورت مالی بر مبنای ۱۲ ماه گذشته‌اند و بازه با دو ضریب P/E محاسبه می‌شود.';
-    inputs.push(input('sales', 'درآمد عملیاتی پایه (همت)', numeric(ttmSales) ? ttmSales / 1e7 : '', 'min="0"'),
-      input('profit', 'سود خالص پایه (همت)', numeric(ttmProfit) ? ttmProfit / 1e7 : ''),
-      input('cost', 'خالص هزینهٔ عملیاتی پایه (همت)', numeric(ttmSales) && numeric(ttmOp) ? (ttmSales - ttmOp) / 1e7 : ''),
-      input('rate', 'تغییر نرخ فروش (٪)', 0, 'min="-100"'), input('volume', 'تغییر مقدار فروش (٪)', 0, 'min="-100"'),
-      input('costChange', 'تغییر کل هزینهٔ عملیاتی (٪)', 0, 'min="-100"'),
-      input('fxExposure', 'سهم درآمد حساس به ارز (٪)', 0, 'min="0" max="100"'),
-      input('fx', 'اثر تغییر ارز بر نرخ آن درآمد (٪)', 0, 'min="-100"'),
-      input('extraCost', 'تغییر مبلغ هزینهٔ انرژی و خوراک (همت)', 0),
-      input('tax', 'نرخ مالیات اثر افزایشی (٪)', '', 'min="0" max="100"'),
-      input('low', 'کف ضریب P/E', '', 'min="0"'), input('high', 'سقف ضریب P/E', '', 'min="0"'));
-  }
-  return panel('سناریوی ارزش‌گذاری', '<p class="muted">' + blurb + '</p><form id="scenario-form" data-model="' +
-    (holding ? 'nav' : bank ? 'pb' : 'pe') + '"><div class="grid scenario-form">' + inputs.join('') +
-    '</div><button class="button primary" type="submit">محاسبهٔ بازه</button></form><div id="scenario-result" aria-live="polite"></div>' +
-    (numeric(metrics.pe) || numeric(metrics.pb) ? '<p class="meta">ضرایب مشاهده‌شدهٔ نماد · نسبت P/E ' + multiple(metrics.pe) +
-      ' · نسبت P/B ' + multiple(metrics.pb) + '</p>' : ''), { id: 'valuation', wide: true, aside: data.statement ? link(data.statement.url, 'منبع ارقام پایه') : '' });
-}
-
-function dcf(data) {
-  if (['بانک', 'هلدینگ'].includes(data.company.industry)) return '';
-  const inputs = [
-    input('fcff', 'جریان نقد آزاد شرکت در سال پایه (همت)', '', 'min="0.000001"'),
-    input('growth', 'رشد سالانهٔ جریان نقد در ۵ سال اول (٪)', '', 'min="-99.99"'),
-    input('low', 'کف نرخ تنزیل (٪)', '', 'min="0.000001"'),
-    input('high', 'سقف نرخ تنزیل (٪)', '', 'min="0.000001"'),
-    input('terminal', 'رشد پایدار بعد از سال پنجم (٪)', '', 'min="-99.99"'),
-    input('adjustment', 'خالص بدهی و سایر تعدیلات کاهندهٔ ارزش سهام (همت)',
-      numeric(data.metrics.netDebt) ? data.metrics.netDebt / 1e7 : ''),
-    input('shares', 'تعداد سهام (میلیارد)', data.quote?.shares > 0 ? data.quote.shares / 1e9 : '', 'min="0.000001"'),
-  ];
-  return panel('ارزش‌گذاری جریان نقد تنزیل‌شده', '<p class="muted">جریان نقد آزاد شرکت پیش از تأمین مالی را وارد کن تا اثر نرخ تنزیل بر ارزش هر سهم محاسبه شود.</p>' +
-    '<form id="dcf-form"><div class="grid scenario-form">' + inputs.join('') +
-    '</div><button class="button primary">محاسبهٔ بازه با DCF</button></form><div id="dcf-result" aria-live="polite"></div>', { wide: true });
 }
 
 function reportContext(data) {
@@ -370,43 +395,50 @@ function renderSymbol(data) {
   const { company, quote, statement, recent, metrics } = data;
   const reportLink = statement ? link(statement.url, 'منبع و دورهٔ صورت مالی') : '';
   const costRatio = company.industry === 'بانک';
+  const holding = company.industry === 'هلدینگ';
+  const trailingProfit = numeric(metrics.earnings);
   const priceToEarnings = numeric(metrics.pe) ? multiple(metrics.pe) :
     numeric(metrics.earnings) && metrics.earnings <= 0 ? 'سود غیرمثبت' : EMPTY;
   const scope = data.scope === 'group' ? 'تلفیقی' : 'شرکت اصلی';
-  const valuationSources = [reportLink, link(quote?.url, 'منبع قیمت بازار')].filter(Boolean).join(' · ');
+  const valuationSources = [reportLink, link(quote?.url, 'منبع قیمت و ارزش بازار')].filter(Boolean).join(' · ');
   const monthly = performance(data);
   main.innerHTML = '<header class="symbol-bar"><nav class="symbol-tabs" aria-label="بخش‌های تحلیل نماد">' +
     '<a href="#financial-overview" class="selected">بنیادی</a><a href="#financials">صورت‌های مالی</a>' +
-    '<a href="#sales">عملکرد ماهانه</a><a href="#valuation">ارزش‌گذاری</a><a href="#reports">گزارش‌ها</a></nav>' +
+    '<a href="#sales">عملکرد ماهانه</a><a href="#reports">گزارش‌ها</a></nav>' +
     '<div class="symbol-meta"><div class="symbol-identity"><h1><bdi>' + escape(company.symbol) + '</bdi></h1><p>' +
     escape(company.name) + '</p></div><div class="symbol-quote"><strong>' +
     (numeric(quote?.price) ? num(quote.price, false) + ' <small>ریال</small>' : (state.asof ? 'نمای تاریخی گزارش‌ها' : EMPTY)) +
-    '</strong>' + (quote ? link(quote.url, 'قیمت پایانی ' + marketDate(quote.date)) : '') +
+    '</strong>' + (quote?.price ? link(quote.url, 'قیمت پایانی ' +
+      (quote.persianDate ? persian(quote.persianDate) : marketDate(quote.date)) + ' · ' + quote.source) : '') +
     '</div><button class="button" data-watch="' + escape(company.symbol) + '" aria-pressed="' +
     Object.hasOwn(watch, company.symbol) + '">' + (Object.hasOwn(watch, company.symbol) ? 'حذف از واچ‌لیست' : 'افزودن به واچ‌لیست') +
     '</button></div></header><div class="analysis-workspace"><nav class="analysis-sidebar" aria-label="دسترسی سریع به بخش‌های بنیادی">' +
     '<h2>بنیادی</h2><a class="selected" href="#financial-overview">خلاصهٔ شاخص‌ها</a>' +
-    '<a href="#metric-profit">عملکرد و سودآوری</a><a href="#metric-cash">جریان نقد</a><a href="#valuation">ارزش‌گذاری</a>' +
-    '<a href="#sales">فروش و درآمد</a><a href="#financials">صورت‌های مالی</a><a href="#reports">آرشیو گزارش‌ها</a></nav>' +
+    '<a href="#metric-profit">عملکرد و سودآوری</a><a href="#metric-cash">جریان نقد</a><a href="#metric-valuation">ارزش‌گذاری</a>' +
+    '<a href="#sales">عملکرد ماهانه</a><a href="#financials">صورت‌های مالی</a><a href="#reports">آرشیو گزارش‌ها</a></nav>' +
     '<div class="analysis-content"><div class="report-toolbar">' + reportControls(data) +
     '<p class="report-period meta">' + (statement ? 'دورهٔ گزارش · ' + num(statement.months) + ' ماهه تا ' +
       date(statement.period) : 'صورت مالی قابل محاسبه در دسترس نیست.') + '</p></div>' +
     '<section id="financial-overview" class="financial-overview" aria-label="خلاصهٔ شاخص‌های مالی"><table class="metrics"><tbody>' +
-    metric('سودآوری', costRatio ? 'بازده ۱۲ ماههٔ حقوق مالکانه' : 'حاشیهٔ سود ناخالص',
-      ratioPercent(costRatio ? metrics.roeEnding : metrics.margin),
-      costRatio ? 'سود ۱۲ ماهه نسبت به حقوق مالکانهٔ پایان دوره.' :
+    metric('سودآوری', costRatio ? 'بازده ۱۲ ماههٔ حقوق مالکانه' : holding ?
+      (trailingProfit ? 'سود خالص ۱۲ ماهه' : 'سود خالص دوره') : 'حاشیهٔ سود ناخالص',
+      holding ? money(trailingProfit ? metrics.earnings : val(data, data.scope === 'group' ? 'ownerProfit' : 'profit')) :
+        ratioPercent(costRatio ? metrics.roeEnding : metrics.margin),
+      costRatio ? 'سود ۱۲ ماهه نسبت به حقوق مالکانهٔ پایان دوره.' : holding ?
+        (trailingProfit ? 'سود خالص ۱۲ ماههٔ ' + scope + '.' : 'رقم تجمعی صورت مالی نمایش‌داده‌شده. مبنای محاسبهٔ سود ۱۲ ماهه در دسترس نیست.') :
         'سهمی از درآمد عملیاتی که پس از کسر بهای تمام‌شده باقی می‌ماند.', reportLink, 'profit') +
-    metric('جریان نقد', costRatio ? 'جریان نقد عملیاتی دوره' : 'تبدیل سود به نقد',
-      costRatio ? money(val(data, 'cfo')) : ratioPercent(metrics.cashConversion),
-      costRatio ? 'خالص ورود و خروج وجه نقد ناشی از فعالیت‌های عملیاتی بانک در این دوره.' :
+    metric('جریان نقد', costRatio || holding ? 'جریان نقد عملیاتی دوره' : 'تبدیل سود به نقد',
+      costRatio || holding ? money(val(data, 'cfo')) : ratioPercent(metrics.cashConversion),
+      costRatio || holding ? 'خالص ورود و خروج وجه نقد ناشی از فعالیت‌های عملیاتی طی دورهٔ صورت مالی.' :
         'نقد حاصل از فعالیت‌های عملیاتی شرکت نسبت به سود خالص همان دوره.', reportLink, 'cash') +
-    metric('ارزش‌گذاری', costRatio ? 'نسبت ارزش بازار به حقوق مالکانه (P/B)' : 'نسبت قیمت به سود ۱۲ ماهه (P/E)',
-      costRatio ? multiple(metrics.pb) : priceToEarnings,
+    metric('ارزش‌گذاری', costRatio || holding ? 'نسبت ارزش بازار به حقوق مالکانه (P/B)' : 'نسبت قیمت به سود ۱۲ ماهه (P/E)',
+      costRatio || holding ? multiple(metrics.pb) : priceToEarnings,
       costRatio ? 'ارزش بازار شرکت چند برابر حقوق مالکانه است. نسبت قیمت به سود بانک ' + priceToEarnings + ' است.' :
+      holding ? 'این نسبت بر پایهٔ حقوق مالکانهٔ دفتری است.' :
         'ارزش بازار شرکت چند برابر سود ۱۲ ماههٔ ' + scope + ' است.', valuationSources, 'valuation') +
     '</tbody></table></section><div class="grid report-overview">' + monthly.overview + reportContext(data) +
     '</div>' + coverage(data) + '<div class="grid panels">' + monthly.details + changes(data) + accounts(data) + energyCosts(recent) +
-    scenario(data) + dcf(data) + disclosures(data) + '</div></div></div>';
+    disclosures(data) + '</div></div></div>';
   renderChart(data.monthlyHistory);
 }
 
@@ -472,6 +504,7 @@ async function openSymbol(symbol, options = {}) {
   const loading = showSymbolLoading();
   const url = new URL(location.href);
   url.searchParams.set('symbol', state.symbol);
+  url.searchParams.delete('symbols');
   history.replaceState(null, '', url);
   try {
     const response = await api('/api/overview', {
@@ -523,6 +556,10 @@ async function compare(filters = state.filter ?? defaultCompare) {
   const request = ++state.request;
   const intro = heading('دیده‌بان بازار', 'هم‌گروهی‌ها را با سودآوری، جریان نقد و ارزش‌گذاری مقایسه کن.') + comparisonForm(filters);
   const custom = [...new Set((filters.symbols ?? '').split(/[,،]/).map(symbol => symbol.trim()).filter(Boolean))];
+  const url = new URL(location.href);
+  if (custom.length) url.searchParams.set('symbols', custom.join(','));
+  else url.searchParams.delete('symbols');
+  history.replaceState(null, '', url);
   const title = custom.length ? 'نمادهای انتخابی' : filters.industry;
   main.innerHTML = intro + '<div id="compare-content">' + message('در حال دریافت دیتا برای مقایسهٔ ' + title + '…') + '</div>';
   if (custom.length > 10) {
@@ -549,15 +586,18 @@ async function compare(filters = state.filter ?? defaultCompare) {
   });
   const rows = filtered.map(item => [
     '<button class="button" data-symbol="' + escape(item.company.symbol) + '">' + escape(item.company.symbol) + '</button>',
+    escape(item.company.industry),
     item.statement ? date(item.statement.period) + ' · ' + num(item.statement.months) + ' ماهه · ' + (item.scope === 'group' ? 'تلفیقی' : 'اصلی') : EMPTY,
-    percent(item.metrics.salesGrowth), ratioPercent(item.metrics.margin), percent(item.metrics.cashGrowth), multiple(item.metrics.pe),
-    multiple(item.metrics.pb), item.statement ? link(item.statement.url, 'کدال') : '—',
+    money(item.metrics.marketCap), percent(item.metrics.salesGrowth), percent(item.metrics.profitGrowth),
+    ratioPercent(item.metrics.margin), percent(item.metrics.cashGrowth), multiple(item.metrics.pe),
+    multiple(item.metrics.pb), [link(item.statement?.url, 'کدال'), link(item.quote?.url, item.quote?.source)].filter(Boolean).join(' · ') || '—',
   ]);
   document.querySelector('#compare-content').innerHTML = panel('مقایسهٔ ' + escape(title),
     '<p class="meta">میانه بر اساس گزارش‌های هم‌صنعت، هم‌دوره، هم‌طول و هم‌دامنه محاسبه می‌شود. دورهٔ مبنا ' +
       (best?.statement ? date(best.statement.period) : EMPTY) + '</p>' +
       row('میانهٔ نسبت P/E', multiple(peMedian)) + row('میانهٔ نسبت P/B', multiple(pbMedian)) +
-      (rows.length ? table(['نماد', 'دورهٔ صورت مالی', 'رشد فروش', 'حاشیهٔ ناخالص', 'رشد نقد عملیاتی', 'نسبت P/E', 'نسبت P/B', 'منبع'], rows) :
+      (rows.length ? table(['نماد', 'گروه', 'دورهٔ صورت مالی', 'ارزش بازار', 'رشد درآمد', 'رشد سود خالص',
+        'حاشیهٔ ناخالص', 'رشد نقد عملیاتی', 'نسبت P/E', 'نسبت P/B', 'منبع'], rows) :
         message('نمادی با این فیلترها پیدا نشد.')) +
       (available.some(item => !item.statement || !item.coverage.market) || available.length < companies.length ?
         '<p class="meta">برای ' + num(companies.length - available.filter(item => item.statement && item.coverage.market).length) +
@@ -673,64 +713,19 @@ main.addEventListener('submit', event => {
     Object.assign(state, { scope: values.scope, asof: values.asof.trim(), report: '' });
     openSymbol(state.symbol, { keep: true });
   }
-  if (form.id === 'scenario-form') {
-    const model = form.dataset.model;
-    const n = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Number(value)]));
-    const rate = value => value / 100;
-    const output = document.querySelector('#scenario-result');
-    if (n.low > n.high) {
-      output.innerHTML = message('کف بازه باید کوچک‌تر یا مساوی سقف باشد.', 'error');
-      return;
-    }
-    let base;
-    if (model === 'nav') base = (n.assets - n.liabilities) / 100;
-    if (model === 'pb') base = n.equity;
-    if (model === 'pe') {
-      const revenue = n.sales * (1 + rate(n.rate)) * (1 + rate(n.volume)) * (1 + rate(n.fxExposure) * rate(n.fx));
-      const cost = n.cost * (1 + rate(n.costChange)) + n.extraCost;
-      base = n.profit + (revenue - n.sales - (cost - n.cost)) * (1 - rate(n.tax));
-    }
-    if (!(base > 0)) {
-      output.innerHTML = message('مبنای ارزش‌گذاری در این سناریو غیرمثبت است.');
-      return;
-    }
-    const perShare = base * 10_000 / n.shares;
-    output.innerHTML = '<div class="scenario-result"><span>بازهٔ ارزش هر سهم</span><strong>' +
-      num(perShare * n.low, false) + ' تا ' + unitMoney(perShare * n.high) + '</strong><span>' +
-      (model === 'pe' ? 'سود خالص برآوردی ' + num(base) + ' همت' : model === 'nav' ?
-        'ارزش خالص دارایی ' + num(base * 100) + ' همت' : 'حقوق مالکانهٔ تعدیل‌شده ' + num(base) + ' همت') + '</span>' +
-      (model === 'nav' && state.overview?.quote?.price ?
-        '<p>قیمت بازار معادل ' + percent(state.overview.quote.price / perShare) + ' از NAV سناریو</p>' : '') + '</div>';
-  }
-  if (form.id === 'dcf-form') {
-    const n = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Number(value)]));
-    const output = document.querySelector('#dcf-result');
-    if (n.high < n.low || n.low <= n.terminal) {
-      output.innerHTML = message('سقف نرخ تنزیل باید دست‌کم برابر کف باشد و کف باید از نرخ رشد پایدار بزرگ‌تر باشد.', 'error');
-      return;
-    }
-    const terminal = n.terminal / 100;
-    const perShare = rate => {
-      const discount = rate / 100;
-      const flow = year => n.fcff * (1 + n.growth / 100) ** year;
-      const present = [1, 2, 3, 4, 5].reduce((sum, year) => sum + flow(year) / (1 + discount) ** year, 0);
-      const terminalValue = flow(5) * (1 + terminal) / (discount - terminal) / (1 + discount) ** 5;
-      return Math.max(0, present + terminalValue - n.adjustment) * 10_000 / n.shares;
-    };
-    output.innerHTML = '<div class="scenario-result"><span>بازهٔ ارزش هر سهم با DCF</span><strong>' +
-      num(perShare(n.high), false) + ' تا ' + unitMoney(perShare(n.low)) + '</strong></div>';
-  }
 });
 
 setInterval(() => {
   if (document.visibilityState === 'visible' && state.view === 'watch') showWatch();
 }, 5 * 60_000);
 
-api('/api/catalog').then(catalog => {
+const catalogReady = api('/api/catalog').then(catalog => {
   state.catalog = catalog;
 }).catch(() => {});
 api('/api/symbols').then(directory => {
   document.querySelector('#symbols').innerHTML = directory.map(company => '<option value="' + escape(company.symbol) + '">' +
     escape(company.name) + '</option>').join('');
 }).catch(() => {});
-openSymbol(state.symbol);
+const comparisonSymbols = new URLSearchParams(location.search).get('symbols');
+if (comparisonSymbols) catalogReady.then(() => compare({ ...defaultCompare, symbols: comparisonSymbols }));
+else openSymbol(state.symbol);
